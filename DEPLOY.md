@@ -15,3 +15,6 @@
 
 ## V2
 2–4 人設定、可移除或補足 AI；三人全互動平均基本收益，兩人固定對手，四人輪換。連續互相合作獎勵 1/2/3 萬封頂；秘密契約單方違約賠 2 萬；復仇每局一次，雙方背叛時額外 2 萬；第十回合基本收益及獎勵翻倍，契約賠償固定。伺服器重啟會清空舊房間。
+
+## V3 alpha
+New route /syndicate, classic remains /. No external dependencies or paid services. 12 strategy cards, 10 roles, 3 modes, 2–10 players; direct WebRTC without TURN/STUN (same-network or compatible direct connections only, 5–10 private pairs only); text fallback. In-memory state, local browser stats. Not production hardened. Remaining: 36-card expansion, faction win rules, leadership elections, additional events, independent balancing, persistent leaderboards, reporting, reliable cross-network voice, real-device playtesting.

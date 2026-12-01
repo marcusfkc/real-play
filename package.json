@@ -1,1 +1,1 @@
-{"name":"real-play-human-trial","version":"2.0.0","private":true,"scripts":{"start":"node server.js","test":"node test.js"},"engines":{"node":">=20"}}
+{"name":"real-play-human-trial","version":"3.0.0","private":true,"scripts":{"start":"node server.js","test":"node --check public/syndicate.js && node test.js && node test-v3.js"},"engines":{"node":">=20"}}
