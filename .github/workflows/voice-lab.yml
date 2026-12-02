@@ -1,0 +1,35 @@
+name: VOICE LAB
+on:
+  push:
+    branches: [voice-lab]
+    paths: ['voice-lab/**', '.github/workflows/voice-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: [mesh, speaker]
+        count: [2, 4, 10]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node voice-lab/test.cjs
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node voice-lab/qa.cjs
+        env:
+          LAB_MODE: ${{ matrix.mode }}
+          LAB_COUNT: ${{ matrix.count }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voice-lab-${{ matrix.mode }}-${{ matrix.count }}
+          path: voice-lab-result.json
