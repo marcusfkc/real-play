@@ -1,0 +1,20 @@
+name: QA LAB
+on:
+  push:
+    paths: ['qa/**', '.github/workflows/qa.yml', 'public/**', 'syndicate.js', 'server.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node qa/browser.cjs
