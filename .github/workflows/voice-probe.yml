@@ -1,0 +1,25 @@
+name: VOICE PROBE
+on:
+  push:
+    branches: [voice-lab]
+    paths: ['voice-lab/probe.cjs', '.github/workflows/voice-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node voice-lab/probe.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voice-probe
+          path: voice-probe-result.json
