@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --check public/syndicate.js && node test.js && node test-v3.js && node test-ui.js && node test-reliability.js"
+    "test": "node --check public/syndicate.js && node test.js && node test-v3.js && node test-ui.js && node test-reliability.js && node test-stress.js && node test-balance.js"
   },
   "engines": {
     "node": ">=20"
