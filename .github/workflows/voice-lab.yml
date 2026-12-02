@@ -2,7 +2,7 @@ name: VOICE LAB
 on:
   push:
     branches: [voice-lab]
-    paths: ['voice-lab/**', '.github/workflows/voice-lab.yml']
+    paths: ['voice-lab/server.cjs', 'voice-lab/client.js', 'voice-lab/index.html', 'voice-lab/qa.cjs', 'voice-lab/test.cjs', '.github/workflows/voice-lab.yml']
   workflow_dispatch:
 permissions:
   contents: read

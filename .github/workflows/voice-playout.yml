@@ -1,0 +1,27 @@
+name: VOICE PLAYOUT
+on:
+  push:
+    branches: [voice-lab]
+    paths: ['voice-lab/playout.cjs', '.github/workflows/voice-playout.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
+      - run: node voice-lab/playout.cjs
+        timeout-minutes: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voice-playout
+          path: voice-playout-result.json
