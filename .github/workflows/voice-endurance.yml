@@ -1,0 +1,35 @@
+name: VOICE LAB Phase 6.2
+on:
+  push:
+    branches: [voice-lab]
+    paths: ['voice-lab/endurance.cjs', '.github/workflows/voice-endurance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  endurance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [mesh, speaker]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check voice-lab/endurance.cjs && node voice-lab/test.cjs
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node voice-lab/endurance.cjs
+        timeout-minutes: 36
+        env:
+          LAB_MODE: ${{ matrix.mode }}
+          LAB_COUNT: '10'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: endurance-${{ matrix.mode }}
+          path: voice-endurance-result.json
+          retention-days: 14
