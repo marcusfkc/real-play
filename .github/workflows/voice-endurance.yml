@@ -22,6 +22,7 @@ jobs:
       - run: node --check voice-lab/endurance.cjs && node voice-lab/test.cjs
       - run: npm install --no-save --package-lock=false playwright@1.58.2
       - run: npx playwright install --with-deps chromium
+      - run: node voice-lab/tone.cjs
       - run: node voice-lab/endurance.cjs
         timeout-minutes: 36
         env:
