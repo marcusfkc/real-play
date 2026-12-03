@@ -1,0 +1,59 @@
+name: VOICE LAB Phase 6.1
+on:
+  push:
+    branches: [voice-lab]
+    paths: ['voice-lab/repeat.cjs', 'voice-lab/repeat-summary.cjs', '.github/workflows/voice-repeat.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  repeat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        mode: [mesh, speaker]
+        count: [2, 4, 6, 8, 10]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node voice-lab/test.cjs
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
+      - run: node voice-lab/repeat.cjs
+        env:
+          LAB_MODE: ${{ matrix.mode }}
+          LAB_COUNT: ${{ matrix.count }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase6-${{ matrix.mode }}-${{ matrix.count }}
+          path: phase6-results/${{ matrix.mode }}-${{ matrix.count }}/
+          retention-days: 14
+  aggregate:
+    needs: repeat
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: phase6-*
+          path: collected
+      - run: node voice-lab/repeat-summary.cjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase6-summary
+          path: phase6-summary.json
+          retention-days: 14
