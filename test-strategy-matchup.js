@@ -23,9 +23,9 @@ for(const size of [2,4,6,10])for(const mode of ['quick','standard','full']){
      }
     }
     if((n+r.round)%3===0){
-     const claimant=(Math.floor(n/16)+r.round)%size,challenger=(claimant+1+Math.floor(n/32)%(size-1))%size;
+     const claimant=(Math.floor(n/16)+Math.floor(r.round/2))%size,challenger=(claimant+1+Math.floor(n/32)%(size-1))%size;
      if(r.players[challenger].power>=1&&r.players[challenger].score>=20000){
-      const hand=r.players[claimant].hand,card=(Math.floor(n/16)+r.round)%2===0?(hand[0]||'shield'): 'shield';
+      const hand=r.players[claimant].hand,card=(Math.floor(n/32)+r.round)%2===0?(hand[0]||'shield'): 'shield';
       a('claim',{...ss[claimant],card});
       a('challenge',{...ss[challenger],to:r.players[claimant].id});integration.challenges++;
      }
@@ -54,3 +54,30 @@ console.log('P2 MATCHUP AUDIT 2040 games '+JSON.stringify(results));
 console.log('P2 DUEL MATRIX '+JSON.stringify(pairs));
 
 for(const count of Object.values(integration))assert(count>0);console.log('P2 INTEGRATION COVERAGE '+JSON.stringify(integration));
+
+const isolation={};
+for(const feature of ['base','contracts','claims','cards','skills','comeback','all']){
+ let first=0;
+ for(let n=0;n<200;n++){
+  const f=a('create',{size:2,mode:'standard'}),g=a('join',{code:f.state.code}),ss=[f,g].map(p=>({code:f.state.code,token:p.token})),r=rooms.get(f.state.code);
+  a('start',ss[0]);
+  const on=k=>feature===k||feature==='all';
+  while(r.phase!=='finished'){
+   if(r.phase==='talk'){
+    if(on('contracts')){a('offer',{...ss[0],kind:'contract',to:r.players[1].id,amount:40000});a('accept',{...ss[1],id:a('state',ss[1]).state.deals[0].id});}
+    const i=(n+r.round)%2,j=1-i;
+    if(on('claims')&&r.players[j].power>=1&&r.players[j].score>=20000){const card=(Math.floor(n/2)+r.round)%2===0?(r.players[i].hand[0]||'shield'):'shield';a('claim',{...ss[i],card});a('challenge',{...ss[j],to:r.players[i].id});}
+   }
+   r.deadline=0;advance(r);if(r.phase!=='choose')continue;
+   for(const i of [n%2,1-n%2]){
+    const p=r.players[i],v=a('state',ss[i]).state,action=(Math.floor(n/2)+r.round)%2===0?'C':'D';
+    const finale=on('comeback')&&r.round===v.rounds&&Math.max(...r.players.map(q=>q.score))-p.score>=100000?'comeback':'classic';
+    a('choose',{...ss[i],action,card:on('cards')?p.hand[0]||null:null,skill:on('skills')&&!p.used&&p.power>=1&&r.round===2,finale});
+   }
+  }
+  first+=r.players[0].final===r.players[1].final ? 0.5 :r.players[0].final>r.players[1].final?1:0;
+  rooms.delete(r.code);
+ }
+ isolation[feature]={games:200,firstWinRate:first/200};
+}
+console.log('P2 SEAT ISOLATION '+JSON.stringify(isolation));
