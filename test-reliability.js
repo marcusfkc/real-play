@@ -24,3 +24,24 @@ for(const signed of [false,true])for(const actions of [['C','C'],['C','D'],['D',
  assert.equal(r.history[0].deals.length,signed?1:0);cleanup(r);
 }
 console.log('PASS P2.3 eight contract settlement cases, consent, duplicate and phase guards');
+
+for(const amount of [10000,20000,30000,40000,50000,60000]){
+ const {ps,ss,r}=setup(2);a('start',ss[0]);r.event='normal';
+ for(const invalid of [-10000,0,9999,15000,70000,100000,1.5,'bad'])assert.throws(()=>a('offer',{...ss[0],kind:'contract',to:ps[1].state.me,amount:invalid}));
+ a('offer',{...ss[0],kind:'contract',to:ps[1].state.me,amount});
+ const deal=a('state',ss[1]).state.deals[0];assert.equal(deal.amount,amount);
+ a('accept',{...ss[1],id:deal.id});r.deadline=0;advance(r);r.event='normal';
+ a('choose',{...ss[0],action:'D'});a('choose',{...ss[1],action:'C'});
+ assert.equal(r.history[0].rows.find(x=>x.id===ps[0].state.me).delta,65000-amount);
+ assert.equal(r.history[0].rows.find(x=>x.id===ps[1].state.me).delta,-15000+amount);cleanup(r);
+}
+{
+ const {ps,ss,r}=setup(4);a('start',ss[0]);const v=a('state',ss[0]).state;
+ const i=ps.findIndex(x=>x.state.me===v.opponents[0]);assert(i>0);
+ a('offer',{...ss[0],kind:'contract',to:ps[i].state.me,amount:60000});
+ const deal=a('state',ss[i]).state.deals[0];a('accept',{...ss[i],id:deal.id});
+ for(let j=1;j<4;j++)if(j!==i)assert(!a('state',ss[j]).state.deals.some(d=>d.id===deal.id));
+ r.deadline=0;advance(r);r.event='normal';for(const z of ss)a('choose',{...z,action:'C'});
+ for(let j=1;j<4;j++)if(j!==i)assert(!a('state',ss[j]).state.history[0].deals.some(d=>d.id===deal.id));cleanup(r);
+}
+console.log('PASS P2.3.3 six negotiated amounts, invalid amounts and third-party contract privacy');
