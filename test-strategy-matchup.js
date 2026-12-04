@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict');
+const {processAction:a,rooms,advance}=require('./syndicate');
+const styles=['cooperate','betray','reciprocal','opportunist'];
+const results={};
+for(const size of [2,4,6,10])for(const mode of ['quick','standard','full']){
+ const stats=Object.fromEntries(styles.map(s=>[s,{players:0,wins:0,score:0,cooperation:0,rounds:0}]));
+ for(let n=0;n<120;n++){
+  const f=a('create',{size,mode}),ps=[f];
+  for(let i=1;i<size;i++)ps.push(a('join',{code:f.state.code}));
+  const ss=ps.map(p=>({code:f.state.code,token:p.token})),r=rooms.get(f.state.code);
+  const assigned=ps.map((_,i)=>styles[(i+n+Math.floor(n/4))%4]);
+  a('start',ss[0]);
+  while(r.phase!=='finished'){
+   r.deadline=0;advance(r);if(r.phase!=='choose')continue;
+   for(let i=0;i<size;i++){
+    const p=r.players[i],v=a('state',ss[i]).state,q=r.players.find(q=>q.id===v.opponents[0]),style=assigned[i];
+    const last=p.history.filter(h=>h.opponent===q?.id).at(-1);
+    const action=style==='cooperate'?'C':style==='betray'?'D':style==='reciprocal'?(last?.otherAction||'C'):((q?.trust??50)>=55||r.event==='boom'?'D':'C');
+    const pref=action==='C'?['solidarity','truce','bond','shield','reserve','invest']:['ambush','double','leverage','tax','reserve','invest'];
+    const card=pref.find(c=>v.hand.includes(c))||v.hand[0]||null;
+    a('choose',{...ss[i],action,card,skill:!p.used&&p.power>0&&(r.round===2||r.round===v.rounds),finale:r.round===v.rounds?(action==='C'?'loyal':'gamble'):'classic'});
+   }
+  }
+  const top=Math.max(...r.players.map(p=>p.final)),winners=r.players.filter(p=>p.final===top);
+  r.players.forEach((p,i)=>{const m=stats[assigned[i]];assert(Number.isFinite(p.final));m.players++;m.score+=p.final;m.wins+=p.final===top?1/winners.length:0;m.cooperation+=p.history.filter(h=>h.action==='C').length;m.rounds+=p.history.length;});
+  rooms.delete(r.code);
+ }
+ results[size+'-'+mode]=Object.fromEntries(Object.entries(stats).map(([k,v])=>[k,{...v,winRate:v.wins/v.players,meanScore:v.score/v.players,coopRate:v.cooperation/v.rounds}]));
+}
+console.log('P2 MATCHUP AUDIT 1440 games '+JSON.stringify(results));
