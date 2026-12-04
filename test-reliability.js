@@ -7,3 +7,20 @@ console.log('PASS reliability: reconnect identity, host migration, expired voice
 {const {ps,ss,r}=setup(2);const v=a('start',ss[0]).state;const old=a('state',ss[0]).state;assert(old.stateSeq>v.stateSeq);a('voice',{...ss[0],channel:'public'});a('voice',{...ss[1],channel:'public'});const expected={gameNo:1,round:1,phase:'talk'};assert.deepEqual(a('signal',{...ss[0],to:ps[1].state.me,kind:'public',payload:{candidate:{candidate:'test'}},ackOnly:true,expected}),{ok:true});assert.equal(a('state',ss[1]).state.signals.length,1);r.players[0].last=Date.now()-16000;advance(r);assert.equal(a('state',ss[1]).state.players[0].voiceStopReason,'presence-expired');r.deadline=0;advance(r);assert.throws(()=>a('signal',{...ss[0],to:ps[1].state.me,kind:'public',payload:{candidate:{}},ackOnly:true,expected}),/階段已更新/);cleanup(r);console.log('PASS sequenced snapshots, minimal signal acknowledgment, presence reason and stale signal rejection');}
 
 {const {ps,ss,r}=setup(3);a('start',ss[0]);for(const z of ss.slice(0,2))a('voice',{...z,channel:'public'});const expected={gameNo:1,round:1,phase:'talk'},items=[{to:ps[1].state.me,kind:'public',payload:{candidate:{candidate:'test'}}},{to:ps[2].state.me,kind:'public',payload:{candidate:{}}}];assert.deepEqual(a('signalBatch',{...ss[0],expected,items}),{ok:true,accepted:1});assert.equal(a('state',ss[1]).state.signals.length,1);assert.equal(a('state',ss[2]).state.signals.length,0);assert.throws(()=>a('signalBatch',{...ss[0],items}));r.deadline=0;advance(r);assert.throws(()=>a('signalBatch',{...ss[0],expected,items}));cleanup(r);console.log('PASS bounded signal batching preserves authorization and round isolation');}
+
+ // P2.3 contract settlement: isolate the contract from cards, skills and events.
+for(const signed of [false,true])for(const actions of [['C','C'],['C','D'],['D','C'],['D','D']]){
+ const {ps,ss,r}=setup(2);a('start',ss[0]);r.event='normal';
+ a('offer',{...ss[0],kind:'contract',to:ps[1].state.me});
+ const deal=a('state',ss[1]).state.deals[0];
+ assert.throws(()=>a('accept',{...ss[0],id:deal.id}));
+ assert.throws(()=>a('offer',{...ss[1],kind:'contract',to:ps[0].state.me}));
+ if(signed){a('accept',{...ss[1],id:deal.id});assert.throws(()=>a('accept',{...ss[1],id:deal.id}));}
+ r.deadline=0;advance(r);r.event='normal';
+ assert.throws(()=>a('accept',{...ss[1],id:deal.id}));
+ for(let i=0;i<2;i++)a('choose',{...ss[i],action:actions[i]});
+ const expected=actions[0]===actions[1]?(actions[0]==='C'?[40000,40000]:[-15000,-15000]):actions.map(x=>x==='C'?(signed?25000:-15000):(signed?25000:65000));
+ for(let i=0;i<2;i++)assert.equal(r.history[0].rows.find(x=>x.id===ps[i].state.me).delta,expected[i]);
+ assert.equal(r.history[0].deals.length,signed?1:0);cleanup(r);
+}
+console.log('PASS P2.3 eight contract settlement cases, consent, duplicate and phase guards');
