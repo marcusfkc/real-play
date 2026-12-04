@@ -1,0 +1,39 @@
+name: VOICE LAB Phase 6.4A
+on:
+  push:
+    branches: [voice-lab]
+    paths: ['voice-lab/network-delay.cjs', '.github/workflows/voice-network-delay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  delay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        mode: [mesh, speaker]
+        delay: [0, 100, 300, 500]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check voice-lab/network-delay.cjs && node voice-lab/test.cjs
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
+      - run: node voice-lab/tone.cjs
+      - run: node voice-lab/network-delay.cjs
+        timeout-minutes: 18
+        env:
+          LAB_MODE: ${{ matrix.mode }}
+          LAB_COUNT: 10
+          LAB_DELAY: ${{ matrix.delay }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: network-delay-${{ matrix.mode }}-${{ matrix.delay }}
+          path: voice-network-delay.json
