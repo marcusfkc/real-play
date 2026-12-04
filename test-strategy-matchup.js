@@ -10,6 +10,7 @@ for(const size of [2,4,6,10])for(const mode of ['quick','standard','full']){
   for(let i=1;i<size;i++)ps.push(a('join',{code:f.state.code}));
   const ss=ps.map(p=>({code:f.state.code,token:p.token})),r=rooms.get(f.state.code);
   const assigned=size===2?[styles[n%4],styles[Math.floor(n/4)%4]]:ps.map((_,i)=>styles[(i+n+Math.floor(n/4))%4]);
+  if(size>2){let seed=n+1;for(let i=size-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[assigned[i],assigned[j]]=[assigned[j],assigned[i]];}}
   a('start',ss[0]);
   while(r.phase!=='finished'){
    if(r.phase==='talk'){
@@ -21,9 +22,13 @@ for(const size of [2,4,6,10])for(const mode of ['quick','standard','full']){
       a('accept',{...ss[j],id:deal.id});integration.contracts++;
      }
     }
-    if((n+r.round)%3===0&&r.players[1].power>=1&&r.players[1].score>=20000){
-     a('claim',{...ss[0],card:'shield'});
-     a('challenge',{...ss[1],to:r.players[0].id});integration.challenges++;
+    if((n+r.round)%3===0){
+     const claimant=(Math.floor(n/16)+r.round)%size,challenger=(claimant+1+Math.floor(n/32)%(size-1))%size;
+     if(r.players[challenger].power>=1&&r.players[challenger].score>=20000){
+      const hand=r.players[claimant].hand,card=(Math.floor(n/16)+r.round)%2===0?(hand[0]||'shield'): 'shield';
+      a('claim',{...ss[claimant],card});
+      a('challenge',{...ss[challenger],to:r.players[claimant].id});integration.challenges++;
+     }
     }
    }
    r.deadline=0;advance(r);if(r.phase!=='choose')continue;
