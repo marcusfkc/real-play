@@ -2,6 +2,7 @@ const assert=require('node:assert/strict');
 const {processAction:a,rooms,advance}=require('./syndicate');
 const styles=['cooperate','betray','reciprocal','opportunist'];
 const results={},pairs={};
+const integration={contracts:0,challenges:0,comebacks:0};
 for(const size of [2,4,6,10])for(const mode of ['quick','standard','full']){
  const stats=Object.fromEntries(styles.map(s=>[s,{players:0,wins:0,score:0,cooperation:0,rounds:0}]));
  for(let n=0;n<(size===2?320:120);n++){
@@ -11,6 +12,20 @@ for(const size of [2,4,6,10])for(const mode of ['quick','standard','full']){
   const assigned=size===2?[styles[n%4],styles[Math.floor(n/4)%4]]:ps.map((_,i)=>styles[(i+n+Math.floor(n/4))%4]);
   a('start',ss[0]);
   while(r.phase!=='finished'){
+   if(r.phase==='talk'){
+    for(let i=0;i<size;i++){
+     const v=a('state',ss[i]).state,j=r.players.findIndex(q=>q.id===v.opponents[0]);
+     if(j>i&&(n+r.round+i)%3===0){
+      a('offer',{...ss[i],kind:'contract',to:r.players[j].id,amount:40000});
+      const deal=a('state',ss[j]).state.deals.find(d=>d.from===r.players[i].id&&d.kind==='contract');
+      a('accept',{...ss[j],id:deal.id});integration.contracts++;
+     }
+    }
+    if((n+r.round)%3===0&&r.players[1].power>=1&&r.players[1].score>=20000){
+     a('claim',{...ss[0],card:'shield'});
+     a('challenge',{...ss[1],to:r.players[0].id});integration.challenges++;
+    }
+   }
    r.deadline=0;advance(r);if(r.phase!=='choose')continue;
    for(let i=0;i<size;i++){
     const p=r.players[i],v=a('state',ss[i]).state,q=r.players.find(q=>q.id===v.opponents[0]),style=assigned[i];
@@ -18,7 +33,8 @@ for(const size of [2,4,6,10])for(const mode of ['quick','standard','full']){
     const action=style==='cooperate'?'C':style==='betray'?'D':style==='reciprocal'?(last?.otherAction||'C'):((q?.trust??50)>=55||r.event==='boom'?'D':'C');
     const pref=action==='C'?['solidarity','truce','bond','shield','reserve','invest']:['ambush','double','leverage','tax','reserve','invest'];
     const card=pref.find(c=>v.hand.includes(c))||v.hand[0]||null;
-    a('choose',{...ss[i],action,card,skill:!p.used&&p.power>0&&(r.round===2||r.round===v.rounds),finale:r.round===v.rounds?(action==='C'?'loyal':'gamble'):'classic'});
+    const comeback=r.round===v.rounds&&Math.max(...r.players.map(q=>q.score))-p.score>=100000&&(n+i)%2===0;if(comeback)integration.comebacks++;
+    a('choose',{...ss[i],action,card,skill:!p.used&&p.power>0&&(r.round===2||r.round===v.rounds),finale:comeback?'comeback':r.round===v.rounds?(action==='C'?'loyal':'gamble'):'classic'});
    }
   }
   const top=Math.max(...r.players.map(p=>p.final)),winners=r.players.filter(p=>p.final===top);
@@ -31,3 +47,5 @@ for(const size of [2,4,6,10])for(const mode of ['quick','standard','full']){
 assert.equal(Object.keys(pairs).length,48);for(const m of Object.values(pairs))assert.equal(m.games,20);
 console.log('P2 MATCHUP AUDIT 2040 games '+JSON.stringify(results));
 console.log('P2 DUEL MATRIX '+JSON.stringify(pairs));
+
+for(const count of Object.values(integration))assert(count>0);console.log('P2 INTEGRATION COVERAGE '+JSON.stringify(integration));
