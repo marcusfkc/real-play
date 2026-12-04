@@ -1,14 +1,14 @@
 const assert=require('node:assert/strict');
 const {processAction:a,rooms,advance}=require('./syndicate');
 const styles=['cooperate','betray','reciprocal','opportunist'];
-const results={};
+const results={},pairs={};
 for(const size of [2,4,6,10])for(const mode of ['quick','standard','full']){
  const stats=Object.fromEntries(styles.map(s=>[s,{players:0,wins:0,score:0,cooperation:0,rounds:0}]));
- for(let n=0;n<120;n++){
+ for(let n=0;n<(size===2?320:120);n++){
   const f=a('create',{size,mode}),ps=[f];
   for(let i=1;i<size;i++)ps.push(a('join',{code:f.state.code}));
   const ss=ps.map(p=>({code:f.state.code,token:p.token})),r=rooms.get(f.state.code);
-  const assigned=ps.map((_,i)=>styles[(i+n+Math.floor(n/4))%4]);
+  const assigned=size===2?[styles[n%4],styles[Math.floor(n/4)%4]]:ps.map((_,i)=>styles[(i+n+Math.floor(n/4))%4]);
   a('start',ss[0]);
   while(r.phase!=='finished'){
    r.deadline=0;advance(r);if(r.phase!=='choose')continue;
@@ -23,8 +23,11 @@ for(const size of [2,4,6,10])for(const mode of ['quick','standard','full']){
   }
   const top=Math.max(...r.players.map(p=>p.final)),winners=r.players.filter(p=>p.final===top);
   r.players.forEach((p,i)=>{const m=stats[assigned[i]];assert(Number.isFinite(p.final));m.players++;m.score+=p.final;m.wins+=p.final===top?1/winners.length:0;m.cooperation+=p.history.filter(h=>h.action==='C').length;m.rounds+=p.history.length;});
+  if(size===2){const key=mode+' '+assigned.join(' vs ');const m=pairs[key]??={games:0,firstWins:0,secondWins:0};m.games++;m.firstWins+=r.players[0].final===top?1/winners.length:0;m.secondWins+=r.players[1].final===top?1/winners.length:0;}
   rooms.delete(r.code);
  }
  results[size+'-'+mode]=Object.fromEntries(Object.entries(stats).map(([k,v])=>[k,{...v,winRate:v.wins/v.players,meanScore:v.score/v.players,coopRate:v.cooperation/v.rounds}]));
 }
-console.log('P2 MATCHUP AUDIT 1440 games '+JSON.stringify(results));
+assert.equal(Object.keys(pairs).length,48);for(const m of Object.values(pairs))assert.equal(m.games,20);
+console.log('P2 MATCHUP AUDIT 2040 games '+JSON.stringify(results));
+console.log('P2 DUEL MATRIX '+JSON.stringify(pairs));
