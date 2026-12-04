@@ -84,3 +84,18 @@ for(const truth of [true,false])for(const funds of [5000,1000000]){
  cleanup(r);
 }
 console.log('PASS P2.3.4 bluff truth, stakes, low funds, hidden truth and challenge guards');
+
+for(const actions of [['D','C'],['C','C'],['C','D'],['D','D']]){
+ const {ps,ss,r}=setup(2);a('start',ss[0]);r.deadline=0;advance(r);
+ assert.throws(()=>a('choose',{...ss[0],action:'C',finale:'comeback'}));
+ r.round=5;r.event='normal';r.players[0].score=900001;r.players[1].score=1000000;
+ assert.throws(()=>a('choose',{...ss[0],action:'C',finale:'comeback'}));
+ assert.throws(()=>a('choose',{...ss[1],action:'C',finale:'comeback'}));
+ r.players[0].score=900000;
+ a('choose',{...ss[0],action:actions[0],finale:'comeback'});
+ a('choose',{...ss[1],action:actions[1],finale:'classic'});
+ const base=actions[0]==='D'&&actions[1]==='C'?65000:actions[0]==='C'&&actions[1]==='C'?40000:-15000;
+ assert.equal(r.history.at(-1).rows.find(x=>x.id===ps[0].state.me).delta,base*3-30000);
+ cleanup(r);
+}
+console.log('PASS P2.3.5 comeback round restriction, eligibility boundary and four outcomes');
