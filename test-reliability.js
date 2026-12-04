@@ -45,3 +45,19 @@ for(const amount of [10000,20000,30000,40000,50000,60000]){
  for(let j=1;j<4;j++)if(j!==i)assert(!a('state',ss[j]).state.history[0].deals.some(d=>d.id===deal.id));cleanup(r);
 }
 console.log('PASS P2.3.3 six negotiated amounts, invalid amounts and third-party contract privacy');
+
+{
+ const {ps,ss,r}=setup(2);a('start',ss[0]);r.event='normal';
+ a('offer',{...ss[0],kind:'contract',to:ps[1].state.me,amount:60000});
+ a('accept',{...ss[1],id:a('state',ss[1]).state.deals[0].id});
+ r.deadline=0;advance(r);r.event='normal';
+ // Force a deficit to exercise the existing proportional settlement cap.
+ r.players[0].score=-55000;
+ a('choose',{...ss[0],action:'D'});a('choose',{...ss[1],action:'C'});
+ assert.equal(r.players[0].score,0);
+ assert.equal(r.history[0].rows.find(x=>x.id===ps[0].state.me).delta,55000);
+ assert.equal(r.history[0].rows.find(x=>x.id===ps[1].state.me).delta,-5000);
+ assert.equal(r.history[0].rows.reduce((sum,x)=>sum+x.delta,0),50000);
+ cleanup(r);
+}
+console.log('PASS P2.3.3 insufficient funds cap and conservation');
