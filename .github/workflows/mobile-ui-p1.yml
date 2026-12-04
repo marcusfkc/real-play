@@ -1,0 +1,52 @@
+name: Mobile UI P1
+on:
+  push:
+    branches: [mobile-ui-p1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          node server.js > /tmp/mobile-server.log 2>&1 &
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const url='http://127.0.0.1:38123/syndicate';
+            for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+            const b=await chromium.launch();
+            try{
+              for(const width of [320,375,390,430]){
+                const p=await b.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true});
+                const errors=[];p.on('pageerror',e=>errors.push(e.message));
+                await p.goto(url);
+                await p.locator('#nick').fill('Mobile QA');
+                await p.locator('#size').selectOption('2');
+                await p.locator('#create').click();
+                await p.locator('#room').waitFor();
+                assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow '+width);
+                assert(await p.locator('#invite').evaluate(e=>e.getBoundingClientRect().height)>=44);
+                await p.locator('#fill').click();
+                await p.locator('#start').click();
+                await p.locator('#gameTabs').waitFor();
+                assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'game overflow '+width);
+                assert.deepEqual(errors,[]);
+                console.log('PASS mobile lobby and game layout',width);
+                await p.close();
+              }
+            }finally{await b.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+        env:
+          PORT: '38123'
