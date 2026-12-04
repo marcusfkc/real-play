@@ -61,3 +61,26 @@ console.log('PASS P2.3.3 six negotiated amounts, invalid amounts and third-party
  cleanup(r);
 }
 console.log('PASS P2.3.3 insufficient funds cap and conservation');
+
+for(const truth of [true,false])for(const funds of [5000,1000000]){
+ const {ps,ss,r}=setup(2);a('start',ss[0]);
+ const claimant=r.players[0],challenger=r.players[1],card='shield';
+ claimant.hand=truth?[card]:[];claimant.score=funds;challenger.score=1000000;
+ claimant.trust=50;challenger.trust=50;challenger.power=3;
+ a('claim',{...ss[0],card});
+ const claim=a('state',ss[1]).state.claims[0];assert.equal(claim.status,'pending');assert(!('truth' in claim));
+ assert.throws(()=>a('challenge',{...ss[0],to:claimant.id}));
+ challenger.score=19999;assert.throws(()=>a('challenge',{...ss[1],to:claimant.id}));challenger.score=1000000;
+ challenger.power=0;assert.throws(()=>a('challenge',{...ss[1],to:claimant.id}));challenger.power=3;
+ a('challenge',{...ss[1],to:claimant.id});
+ const stake=truth?20000:Math.min(funds,20000);
+ assert.equal(claimant.score,funds+(truth?stake:-stake));
+ assert.equal(challenger.score,1000000+(truth?-stake:stake));
+ assert.equal(claimant.score+challenger.score,funds+1000000);
+ assert.equal(challenger.power,truth?2:4);
+ assert.equal(claimant.trust,truth?50:40);assert.equal(challenger.trust,truth?45:50);
+ assert.equal(a('state',ss[1]).state.claims[0].status,truth?'true':'false');
+ assert.throws(()=>a('challenge',{...ss[1],to:claimant.id}));
+ cleanup(r);
+}
+console.log('PASS P2.3.4 bluff truth, stakes, low funds, hidden truth and challenge guards');
