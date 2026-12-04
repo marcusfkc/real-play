@@ -20,3 +20,28 @@
 #connection{position:sticky;top:0;z-index:8;background:#4d3024;color:#ffdf9d;padding:9px;border:1px solid #bc9358;border-radius:9px;margin:5px 0;font-size:13px;text-align:center}
 
 #diagnostics{margin:6px 0;padding:8px 12px;font-size:12px}#diagText{overflow-wrap:anywhere;margin:8px 0;line-height:1.6}
+
+/* P1.1 compact mobile layout; desktop and game logic unchanged */
+@media(max-width:600px){
+#game{min-width:0}
+#game #overview{padding:8px}
+#overview .table{width:min(100%,245px);aspect-ratio:1.9}
+#overview .seat{width:30px;height:30px;font-size:16px}
+#overview .center{inset:25% 18%}
+#overview .center strong{font-size:28px;line-height:1.1}
+#overview .center h2{font-size:15px}
+#game .tabs button{min-height:44px}
+#game .mini{min-height:44px}
+#strategy .card{flex-basis:100px;max-width:100px;min-height:132px}
+#strategy .cardEmblem{width:36px;height:36px;margin:3px auto}
+#strategy .cardEmblem span{font-size:20px}
+#strategy .card b{font-size:14px}
+#strategy .decision{padding:8px 0;box-shadow:0 -8px 16px #17141b99}
+#strategy .decision button{min-height:54px;font-size:17px}
+#strategy details summary{min-height:44px;display:flex;align-items:center}
+#game #chat .line{flex-wrap:nowrap}
+#game #chat .line input{flex:1 1 0}
+#game #chat .line button{flex:0 0 auto}
+#game #messages{overscroll-behavior:contain}
+#game .stats b{font-variant-numeric:tabular-nums}
+}
