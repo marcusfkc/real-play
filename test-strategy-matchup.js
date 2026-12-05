@@ -130,3 +130,29 @@ for(const bonus of [0,25000,50000])for(const penalty of [20000,40000,60000])for(
 console.log('P2 PARAMETER GRID '+JSON.stringify(mixed));
 
 }
+
+{
+const mixedStyles=['cooperate','betray','reciprocal','opportunist','cycle','late','contractual','revenge'];
+const mixed={};
+for(const [bonus,penalty] of [[25000,40000],[50000,40000],[50000,20000]])for(const size of [4,6,10]){
+ const stats=Object.fromEntries(mixedStyles.map(k=>[k,{players:0,wins:0,bonuses:0}]));
+ for(let n=0;n<400;n++){
+ const f=a('create',{size,mode:'standard'}),ps=[f];for(let i=1;i<size;i++)ps.push(a('join',{code:f.state.code}));
+ const ss=ps.map(p=>({code:f.state.code,token:p.token})),r=rooms.get(f.state.code),assigned=ps.map((_,i)=>mixedStyles[(n+i)%8]);
+ let seed=n+1;for(let i=size-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[assigned[i],assigned[j]]=[assigned[j],assigned[i]];}
+ r.testTemptationBonus=bonus;a('start',ss[0]);
+ while(r.phase!=='finished'){
+ if(r.phase==='talk')for(let i=0;i<size;i++){const v=a('state',ss[i]).state,j=r.players.findIndex(q=>q.id===v.opponents[0]);if(j>i&&(assigned[i]==='contractual'||assigned[j]==='contractual')&&[i,j].every(k=>['cooperate','contractual','reciprocal','revenge'].includes(assigned[k])||(assigned[k]==='late'&&r.round<7)||(assigned[k]==='cycle'&&r.round%3!==0))){a('offer',{...ss[i],kind:'contract',to:r.players[j].id,amount:penalty});a('accept',{...ss[j],id:a('state',ss[j]).state.deals.find(d=>d.from===r.players[i].id).id});}}
+ r.deadline=0;advance(r);if(r.phase!=='choose')continue;
+ for(let i=0;i<size;i++){const p=r.players[i],v=a('state',ss[i]).state,q=r.players.find(q=>q.id===v.opponents[0]),last=p.history.filter(h=>h.opponent===q?.id).at(-1),style=assigned[i];
+ const action=style==='cooperate'?'C':style==='betray'?'D':style==='reciprocal'?(last?.otherAction||'C'):style==='opportunist'?((q?.trust??50)>=55?'D':'C'):style==='cycle'?(r.round%3===0?'D':'C'):style==='late'?(r.round>=v.rounds-1?'D':'C'):style==='contractual'?(v.deals.some(d=>d.kind==='contract'&&d.status==='accepted')?'C':(last?.otherAction||'C')):(p.history.at(-1)?.otherAction==='D'?'D':'C');
+ a('choose',{...ss[i],action,card:null,skill:false,finale:'classic'});}
+ }
+ const top=Math.max(...r.players.map(p=>p.final)),w=r.players.filter(p=>p.final===top).length;
+ r.players.forEach((p,i)=>{const m=stats[assigned[i]];m.players++;m.wins+=p.final===top?1/w:0;m.bonuses+=p.history.filter(h=>h.notes?.some(t=>t.includes('利益誘惑'))).length;});rooms.delete(r.code);
+ }
+ mixed[bonus+'-'+penalty+'-'+size]=Object.fromEntries(Object.entries(stats).map(([k,v])=>[k,{...v,winRate:v.wins/v.players}]));
+}
+console.log('P2 FINALISTS '+JSON.stringify(mixed));
+
+}
