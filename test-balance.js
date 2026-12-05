@@ -1,3 +1,27 @@
 const assert=require('node:assert/strict'),{processAction:a,rooms,advance,roles}=require('./syndicate');const out=Object.fromEntries(['cooperate','betray','reciprocal','mixed'].map(k=>[k,{games:0,appearance:Array(10).fill(0),wins:Array(10).fill(0),skill:Array(10).fill(0),score:Array(10).fill(0)}]));
 for(let n=0;n<360;n++){const size=2+n%9,mode=['quick','standard','full'][Math.floor(n/9)%3],style=Object.keys(out)[Math.floor(n/27)%4],m=out[style];const f=a('create',{size,mode}),ps=[f];for(let i=1;i<size;i++)ps.push(a('join',{code:f.state.code}));const ss=ps.map(p=>({code:f.state.code,token:p.token})),r=rooms.get(f.state.code);a('start',ss[0]);while(r.phase!=='finished'){r.deadline=0;advance(r);if(r.phase!=='choose')continue;for(let i=0;i<size;i++){const p=r.players[i],v=a('state',ss[i]).state,last=p.history.at(-1);const action=style==='cooperate'?'C':style==='betray'?'D':style==='reciprocal'?(last?.otherAction||'C'):((i+r.round)%3===0?'D':'C');const preferred=action==='C'?['shield','truce','bond','solidarity','reserve','invest']:['ambush','double','leverage','tax','reserve','invest'];const card=preferred.find(c=>v.hand.includes(c))||v.hand[0]||null;const skill=!p.used&&p.power>0&&(r.round===1+(i%3)||r.round===v.rounds);a('choose',{...ss[i],action,card,skill,finale:r.round===v.rounds?(action==='C'?'loyal':'gamble'):'classic'});}if(r.phase==='result')continue;}const top=Math.max(...r.players.map(p=>p.final));for(const p of r.players){m.appearance[p.role]++;m.score[p.role]+=p.final;if(p.final===top)m.wins[p.role]++;if(p.used)m.skill[p.role]++;assert(Number.isFinite(p.final));}m.games++;rooms.delete(r.code);}
 console.log('PASS 360 strategy-cohort games; '+JSON.stringify(out));
+const {botNegotiate}=require('./syndicate');
+const aiAudit={};
+for(const size of [2,4,6,10]){
+ const stats=Array.from({length:10},()=>({appearances:0,wins:0,actions:0,cooperate:0,contracts:0,fulfilled:0,claims:0,bluffs:0,challenges:0,exposed:0}));
+ for(let n=0;n<200;n++){
+  const f=a('create',{size,mode:'standard'});for(let i=1;i<size;i++)a('join',{code:f.state.code});
+  const r=rooms.get(f.state.code);a('start',{code:f.state.code,token:f.token});
+  for(const p of r.players){p.bot=true;stats[p.role].appearances++;}
+  let guard=0;
+  while(r.phase!=='finished'){
+   assert(++guard<40,'AI game stalled');
+   if(r.phase==='talk'){
+    for(let pass=0;pass<3;pass++)for(const p of r.players)botNegotiate(r,p);
+    for(const c of Object.values(r.claims)){const t=stats[r.players.find(p=>p.id===c.id).role];t.claims++;if(!c.truth)t.bluffs++;if(c.status!=='pending')t.challenges++;if(c.status==='false')t.exposed++;}
+   }
+   r.deadline=0;advance(r);
+  }
+  const top=Math.max(...r.players.map(p=>p.final)),winners=r.players.filter(p=>p.final===top).length;
+  for(const p of r.players){const t=stats[p.role];assert(Number.isFinite(p.final));if(p.final===top)t.wins+=1/winners;for(const h of p.history){t.actions++;if(h.action==='C')t.cooperate++;}for(const h of r.history){for(const d of h.deals.filter(d=>d.kind==='contract'&&[d.from,d.to].includes(p.id))){t.contracts++;if(h.rows.find(x=>x.id===p.id)?.action==='C')t.fulfilled++;}}}
+  rooms.delete(r.code);
+ }
+ aiAudit[size]=stats;
+}
+console.log('P3 AI AUDIT 800 games '+JSON.stringify(aiAudit));
