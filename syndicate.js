@@ -36,12 +36,22 @@ if(r.phase!=='talk'||!p.bot)return;
 const q=opponents(r,p)[0];if(!q)return;
 const profile=botProfiles[p.role]??botProfiles[5];
 const msg=message=>{r.messages.push({id:uid(),from:p.id,to:q.id,message});r.messages=r.messages.slice(-200);};
+const past=p.history.filter(h=>h.opponent===q.id);
+const betrayal=past.filter(h=>h.otherAction==='D').length;
+const cooperation=past.filter(h=>h.otherAction==='C').length;
+const relationship=clamp((cooperation-betrayal)*8,-24,24);
+const claim=r.claims[q.id];
+if(claim?.status==='pending'&&p.power>=1&&p.score>=20000&&p.botChallengeSeen!==claim){
+p.botChallengeSeen=claim;
+const suspicion=clamp(35+(50-q.trust)*.7-relationship+profile.risk*.6,5,85);
+if(random(100)<suspicion){p.power--;claim.status=claim.truth?'true':'false';const loser=claim.truth?p:q,winner=claim.truth?q:p;const stake=Math.min(20000,Math.max(0,loser.score));loser.score-=stake;winner.score+=stake;if(!claim.truth){q.trust=clamp(q.trust-10,0,100);p.power=clamp(p.power+2,0,10);}else p.trust=clamp(p.trust-5,0,100);}
+}
 const pending=r.deals.find(d=>d.kind==='contract'&&d.status==='pending'&&d.from===q.id&&d.to===p.id);
-if(pending&&p.botReviewed!==pending.id){p.botReviewed=pending.id;const willing=profile.bias+(q.trust-50)*.5+Math.min(20,pending.amount/3000*profile.contract);if(random(100)<clamp(willing,5,95)){pending.status='accepted';p.trades++;q.trades++;msg('契約已接受，今輪合作。');}else {pending.status='rejected';msg('呢個條件我暫時唔接受。');}}
-if(p.botTalkRound===r.round&&p.botTalkGame===r.gameNo)return;p.botTalkRound=r.round;p.botTalkGame=r.gameNo;
+if(pending&&p.botReviewed!==pending.id){p.botReviewed=pending.id;const willing=profile.bias+relationship+(q.trust-50)*.5+Math.min(20,pending.amount/3000*profile.contract);if(random(100)<clamp(willing,5,95)){pending.status='accepted';p.trades++;q.trades++;msg('契約已接受，今輪合作。');}else {pending.status='rejected';msg('呢個條件我暫時唔接受。');}}
+if(p.botTalkDeals===r.deals)return;p.botTalkDeals=r.deals;
 if(r.deals.some(d=>d.kind==='contract'&&[d.from,d.to].includes(p.id)&&[d.from,d.to].includes(q.id)))return;
 if(!r.claims[p.id]&&p.hand.length&&random(100)<35){const bluff=profile.risk>=22&&random(100)<60;const candidates=cards.filter(c=>!p.hand.includes(c[0]));const card=bluff&&candidates.length?candidates[random(candidates.length)][0]:p.hand[0];r.claims[p.id]={id:p.id,card,status:'pending',truth:p.hand.includes(card)};msg('我有'+cards.find(c=>c[0]===card)[1]+'，你可以考慮合作。');}
-if(r.deals.length<40&&random(100)<clamp(profile.bias*profile.contract*.65,5,85)){const amount=profile.contract>=1.3?40000:20000;r.deals.push({id:uid(),from:p.id,to:q.id,kind:'contract',amount,card:null,status:'pending'});msg('今輪合作？我提出 '+amount+' 契約賠償。');}
+if(r.deals.length<40&&random(100)<clamp(profile.bias*profile.contract*.65+relationship,5,85)){const amount=profile.contract>=1.3?40000:20000;r.deals.push({id:uid(),from:p.id,to:q.id,kind:'contract',amount,card:null,status:'pending'});msg('今輪合作？我提出 '+amount+' 契約賠償。');}
 }
 const ONLINE_MS=15000,HOST_GRACE_MS=30000;
 function disconnectVoice(r,p,reason='leave'){p.voiceStopReason=reason;p.voiceStopAt=now();const q=r.players.find(x=>x.id===p.voice);if(q?.voice===p.id)q.voice=q.publicVoice?'public':'off';p.voice='off';p.publicVoice=false;for(const x of r.calls||[])if([x.from,x.to].includes(p.id)&&['pending','accepted'].includes(x.status))x.status='ended';r.signals=r.signals.filter(x=>x.from!==p.id&&x.to!==p.id);}
