@@ -99,3 +99,19 @@ for(const actions of [['D','C'],['C','C'],['C','D'],['D','D']]){
  cleanup(r);
 }
 console.log('PASS P2.3.5 comeback round restriction, eligibility boundary and four outcomes');
+
+const {botChoice,botNegotiate}=require('./syndicate');
+{
+ const {r,ss}=setup(2);a('start',ss[0]);const [p,q]=r.players;p.bot=true;p.hand=['reserve'];p.mission=null;p.role=8;q.trust=50;r.event='normal';
+ assert.equal(botChoice(r,p,()=>50).action,'C');p.role=2;assert.equal(botChoice(r,p,()=>50).action,'D');
+ p.role=8;const before=botChoice(r,p,()=>50);q.hand=['ambush'];q.mission='betray';r.choices[q.id]={action:'D'};assert.deepEqual(botChoice(r,p,()=>50),before);
+ p.role=5;p.history=[{opponent:q.id,otherAction:'D'}];assert.equal(botChoice(r,p,()=>50).action,'D');
+ p.history=[{opponent:q.id,otherAction:'C'}];assert.equal(botChoice(r,p,()=>50).action,'C');
+ p.history=[];p.role=8;botNegotiate(r,p,()=>0);assert.equal(r.deals.length,1);assert.equal(r.deals[0].amount,40000);const count=r.messages.length;botNegotiate(r,p,()=>0);assert.equal(r.deals.length,1);assert.equal(r.messages.length,count);
+ cleanup(r);
+}
+for(const truth of [true,false]){
+ const {r,ss}=setup(2);a('start',ss[0]);const [p,q]=r.players;p.bot=true;p.role=2;p.power=3;p.score=q.score=1000000;r.claims[q.id]={id:q.id,card:'shield',status:'pending',truth};
+ botNegotiate(r,p,()=>0);assert.equal(r.claims[q.id].status,truth?'true':'false');assert.equal(p.score,truth?980000:1020000);assert.equal(p.score+q.score,2000000);const score=p.score;botNegotiate(r,p,()=>0);assert.equal(p.score,score);cleanup(r);
+}
+console.log('PASS P3 AI personality, memory, hidden choice noninterference, negotiation deduplication and challenge settlement');
