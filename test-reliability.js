@@ -19,7 +19,7 @@ for(const signed of [false,true])for(const actions of [['C','C'],['C','D'],['D',
  r.deadline=0;advance(r);r.event='normal';
  assert.throws(()=>a('accept',{...ss[1],id:deal.id}));
  for(let i=0;i<2;i++)a('choose',{...ss[i],action:actions[i]});
- const expected=actions[0]===actions[1]?(actions[0]==='C'?[40000,40000]:[-15000,-15000]):actions.map(x=>x==='C'?(signed?25000:-15000):(signed?25000:65000));
+ const expected=actions[0]===actions[1]?(actions[0]==='C'?[40000,40000]:[-15000,-15000]):actions.map(x=>x==='C'?(signed?5000:-15000):(signed?45000:65000));
  for(let i=0;i<2;i++)assert.equal(r.history[0].rows.find(x=>x.id===ps[i].state.me).delta,expected[i]);
  assert.equal(r.history[0].deals.length,signed?1:0);cleanup(r);
 }
