@@ -82,3 +82,34 @@ for(const size of [4,10]){
 }
 } finally {Math.random=originalRandom;}
 console.log('P3 SEEDED AUDIT 2000 games '+JSON.stringify(seededAudit));
+const sweep={};
+for(const [variant,tuning] of Object.entries({A:{diplomat:5,defensive:0,prepare:-10,strike:-8},B:{diplomat:0,defensive:0,prepare:0,strike:0},C:{diplomat:0,defensive:0,prepare:8,strike:12},D:{diplomat:-4,defensive:-10,prepare:5,strike:0},E:{diplomat:-4,defensive:-10,prepare:8,strike:12}})){
+const seededAudit={};
+const originalRandom=Math.random;
+try {
+for(const size of [4,10]){
+ const stats=Array.from({length:10},()=>({appearances:0,wins:0,actions:0,cooperate:0,contracts:0,fulfilled:0,claims:0,bluffs:0,challenges:0,exposed:0}));
+ for(let n=0;n<500;n++){
+ let seed=(123456789+size*100000+n)>>>0;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const f=a('create',{size,mode:'standard'});for(let i=1;i<size;i++)a('join',{code:f.state.code});
+  const r=rooms.get(f.state.code);r.testBotTuning=tuning;a('start',{code:f.state.code,token:f.token});
+  for(const p of r.players){p.bot=true;stats[p.role].appearances++;}
+  let guard=0;
+  while(r.phase!=='finished'){
+   assert(++guard<40,'AI game stalled');
+   if(r.phase==='talk'){
+    for(let pass=0;pass<3;pass++)for(const p of r.players)botNegotiate(r,p);
+    for(const c of Object.values(r.claims)){const t=stats[r.players.find(p=>p.id===c.id).role];t.claims++;if(!c.truth)t.bluffs++;if(c.status!=='pending')t.challenges++;if(c.status==='false')t.exposed++;}
+   }
+   r.deadline=0;advance(r);
+  }
+  const top=Math.max(...r.players.map(p=>p.final)),winners=r.players.filter(p=>p.final===top).length;
+  for(const p of r.players){const t=stats[p.role];assert(Number.isFinite(p.final));if(p.final===top)t.wins+=1/winners;for(const h of p.history){t.actions++;if(h.action==='C')t.cooperate++;}for(const h of r.history){for(const d of h.deals.filter(d=>d.kind==='contract'&&[d.from,d.to].includes(p.id))){t.contracts++;if(h.rows.find(x=>x.id===p.id)?.action==='C')t.fulfilled++;}}}
+  rooms.delete(r.code);
+ }
+ seededAudit[size]=stats;
+}
+} finally {Math.random=originalRandom;}
+sweep[variant]=seededAudit;
+}
+console.log('P3 PARAMETER SWEEP 5000 games '+JSON.stringify(sweep));
