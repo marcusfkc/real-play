@@ -56,12 +56,12 @@ isolated[variant]=aiAudit;
 console.log('P3 ISOLATION AUDIT '+JSON.stringify(isolated));
 
 const seededAudit={};
-const originalRandom=Math.random;
+const originalRandom=Math.random, crypto=require('node:crypto'), originalRandomInt=crypto.randomInt;
 try {
 for(const size of [4,10]){
  const stats=Array.from({length:10},()=>({appearances:0,wins:0,actions:0,cooperate:0,contracts:0,fulfilled:0,claims:0,bluffs:0,challenges:0,exposed:0}));
  for(let n=0;n<1000;n++){
- let seed=(123456789+size*100000+n)>>>0;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ let seed=(123456789+size*100000+n)>>>0;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};crypto.randomInt=max=>Math.floor(Math.random()*max);
   const f=a('create',{size,mode:'standard'});for(let i=1;i<size;i++)a('join',{code:f.state.code});
   const r=rooms.get(f.state.code);a('start',{code:f.state.code,token:f.token});
   for(const p of r.players){p.bot=true;stats[p.role].appearances++;}
@@ -80,17 +80,17 @@ for(const size of [4,10]){
  }
  seededAudit[size]=stats;
 }
-} finally {Math.random=originalRandom;}
+} finally {Math.random=originalRandom;crypto.randomInt=originalRandomInt;}
 console.log('P3 SEEDED AUDIT 2000 games '+JSON.stringify(seededAudit));
 const sweep={};
 for(const [variant,tuning] of Object.entries({A:{diplomat:5,defensive:0,prepare:-10,strike:-8},B:{diplomat:0,defensive:0,prepare:0,strike:0},C:{diplomat:0,defensive:0,prepare:8,strike:12},D:{diplomat:-4,defensive:-10,prepare:5,strike:0},E:{diplomat:-4,defensive:-10,prepare:8,strike:12}})){
 const seededAudit={};
-const originalRandom=Math.random;
+const originalRandom=Math.random, crypto=require('node:crypto'), originalRandomInt=crypto.randomInt;
 try {
 for(const size of [4,10]){
  const stats=Array.from({length:10},()=>({appearances:0,wins:0,actions:0,cooperate:0,contracts:0,fulfilled:0,claims:0,bluffs:0,challenges:0,exposed:0}));
  for(let n=0;n<500;n++){
- let seed=(123456789+size*100000+n)>>>0;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ let seed=(123456789+size*100000+n)>>>0;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};crypto.randomInt=max=>Math.floor(Math.random()*max);
   const f=a('create',{size,mode:'standard'});for(let i=1;i<size;i++)a('join',{code:f.state.code});
   const r=rooms.get(f.state.code);r.testBotTuning=tuning;a('start',{code:f.state.code,token:f.token});
   for(const p of r.players){p.bot=true;stats[p.role].appearances++;}
@@ -109,19 +109,19 @@ for(const size of [4,10]){
  }
  seededAudit[size]=stats;
 }
-} finally {Math.random=originalRandom;}
+} finally {Math.random=originalRandom;crypto.randomInt=originalRandomInt;}
 sweep[variant]=seededAudit;
 }
 console.log('P3 PARAMETER SWEEP 5000 games '+JSON.stringify(sweep));
 const holdout={};
 for(const [variant,tuning] of Object.entries({C:{diplomat:0,defensive:0,prepare:8,strike:12},D:{diplomat:-4,defensive:-10,prepare:5,strike:0}})){
 const seededAudit={};
-const originalRandom=Math.random;
+const originalRandom=Math.random, crypto=require('node:crypto'), originalRandomInt=crypto.randomInt;
 try {
 for(const size of [4,10]){
  const stats=Array.from({length:10},()=>({appearances:0,wins:0,actions:0,cooperate:0,contracts:0,fulfilled:0,claims:0,bluffs:0,challenges:0,exposed:0}));
  for(let n=0;n<1000;n++){
- let seed=(987654321+size*100000+n)>>>0;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ let seed=(987654321+size*100000+n)>>>0;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};crypto.randomInt=max=>Math.floor(Math.random()*max);
   const f=a('create',{size,mode:'standard'});for(let i=1;i<size;i++)a('join',{code:f.state.code});
   const r=rooms.get(f.state.code);r.testBotTuning=tuning;a('start',{code:f.state.code,token:f.token});
   for(const p of r.players){p.bot=true;stats[p.role].appearances++;}
@@ -140,7 +140,7 @@ for(const size of [4,10]){
  }
  seededAudit[size]=stats;
 }
-} finally {Math.random=originalRandom;}
+} finally {Math.random=originalRandom;crypto.randomInt=originalRandomInt;}
 holdout[variant]=seededAudit;
 }
 console.log('P3 HOLDOUT AUDIT 4000 games '+JSON.stringify(holdout));
