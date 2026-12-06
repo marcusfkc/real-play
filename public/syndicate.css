@@ -61,3 +61,6 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
 #strategy .card.selected{box-shadow:inset 0 0 0 3px #141119,0 0 16px var(--shade)}
 #strategy .decision .green{background:linear-gradient(145deg,#306f55,#204a39)}
 #strategy .decision .red{background:linear-gradient(145deg,#943e4b,#612632)}
+
+/* P4.2 portrait slots */
+.rolePortrait{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}.avatar:has(.rolePortrait){width:30px;height:30px;vertical-align:middle}.seat .rolePortrait{position:absolute;inset:0}
