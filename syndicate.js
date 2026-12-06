@@ -45,6 +45,7 @@ if(tuning){
 if(p.role===8)prob=clamp(prob+tuning.diplomat,5,97);
 if(p.role===3||p.role===7)prob=clamp(prob+tuning.defensive,5,97);
 if(p.role===2||p.role===9){if(!prepared||contract)prob=clamp(prob+tuning.prepare,5,97);else if(q?.trust>=55)prob=clamp(prob-tuning.strike,5,97);}
+if(p.role===9){if(!prepared||contract)prob=clamp(prob+(tuning.rebelPrepare??0),5,97);else if(q?.trust>=55)prob=clamp(prob-(tuning.rebelStrike??0),5,97);}
 }
 }
 const action=random(100)<prob?'C':'D';const pref=action==='C'?['solidarity','truce','bond','shield','hedge','repute','recruit','invest','reserve']:['ambush','leverage','double','tax','sanction','bounty','revenge','invest','reserve'];const card=p.hand.find(k=>pref.includes(k))||(p.hand.length&&rand(100)<65?pick(p.hand):null);const final=r.round===cfg[r.mode].rounds,leading=p.score===Math.max(...r.players.map(x=>x.score));return {action,card,target:q?.id,skill:!p.used&&p.power>0&&(final||random(100)<22),finale:final?(leading?'secure':gap>=100000&&action==='D'?'comeback':action==='C'&&prob>=70?'loyal':'gamble'):'classic'};}
