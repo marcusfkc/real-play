@@ -37,7 +37,9 @@ if(profile.risk>=22){
 if(!prepared||contract)prob=clamp(prob+18,5,97);
 if(prepared&&!contract&&q?.trust>=55)prob=clamp(prob-20,5,97);
 }
-if(p.role===8)prob=clamp(prob-12,5,90);
+if(p.role===8)prob=clamp(prob-17,5,88);
+if(p.role===9){if(contract||!prepared)prob=clamp(prob+10,5,97);else if(q?.trust>=55)prob=clamp(prob-8,5,97);}
+if(p.role===6&&contract)prob=clamp(prob+5,5,97);
 }
 const action=random(100)<prob?'C':'D';const pref=action==='C'?['solidarity','truce','bond','shield','hedge','repute','recruit','invest','reserve']:['ambush','leverage','double','tax','sanction','bounty','revenge','invest','reserve'];const card=p.hand.find(k=>pref.includes(k))||(p.hand.length&&rand(100)<65?pick(p.hand):null);const final=r.round===cfg[r.mode].rounds,leading=p.score===Math.max(...r.players.map(x=>x.score));return {action,card,target:q?.id,skill:!p.used&&p.power>0&&(final||random(100)<22),finale:final?(leading?'secure':gap>=100000&&action==='D'?'comeback':action==='C'&&prob>=70?'loyal':'gamble'):'classic'};}
 function botNegotiate(r,p,random=rand){
