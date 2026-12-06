@@ -45,3 +45,19 @@
 #game #messages{overscroll-behavior:contain}
 #game .stats b{font-variant-numeric:tabular-nums}
 }
+
+/* P4.1 cinematic visual foundation: no layout or interaction changes */
+:root{--hg-gold:#e6c58a;--hg-edge:#79603d;--hg-ink:#f4e8d3;--hg-surface:#19171c}
+body{background:radial-gradient(ellipse at 50% 0%,#3c2927 0%,#18151b 38%,#0b0b10 85%);color:var(--hg-ink)}
+header a{color:var(--hg-gold);letter-spacing:.18em}
+.hero{background:radial-gradient(ellipse at 50% 0%,#382a28 0%,transparent 48%),linear-gradient(145deg,#211d24,#131217);border-color:var(--hg-edge);box-shadow:0 18px 55px #0008,inset 0 1px #e6c58a24}
+.hero .seal{background:radial-gradient(circle,#44352a,#151319 70%);box-shadow:0 0 24px #d6ae5630,inset 0 0 16px #0009}
+.hero h1{color:#f2d49b;text-shadow:0 2px 14px #b98a4b44}
+#overview{background:linear-gradient(155deg,#262127,#151419);border-color:var(--hg-edge)}
+#overview .table:before{background:radial-gradient(ellipse,#294d40,#122820 70%,#101b18);border-color:#b08b54}
+#overview .seat{background:radial-gradient(circle at 40% 30%,#493c38,#211d25 75%);border-color:#b08b54}
+.stats>div{background:linear-gradient(150deg,#30292d,#211e25);box-shadow:inset 0 1px #e6c58a22}
+#strategy .card{box-shadow:inset 0 0 0 3px #141119,0 4px 9px #0005}
+#strategy .card.selected{box-shadow:inset 0 0 0 3px #141119,0 0 16px var(--shade)}
+#strategy .decision .green{background:linear-gradient(145deg,#306f55,#204a39)}
+#strategy .decision .red{background:linear-gradient(145deg,#943e4b,#612632)}
