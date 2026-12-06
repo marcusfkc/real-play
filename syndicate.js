@@ -40,7 +40,7 @@ if(prepared&&!contract&&q?.trust>=55)prob=clamp(prob-20,5,97);
 if(p.role===8)prob=clamp(prob-17,5,88);
 if(p.role===9){if(contract||!prepared)prob=clamp(prob+10,5,97);else if(q?.trust>=55)prob=clamp(prob-8,5,97);}
 if(p.role===6&&contract)prob=clamp(prob+5,5,97);
-const tuning=r.testBotTuning??{diplomat:-4,defensive:-10,prepare:5,strike:0};
+const tuning=r.testBotTuning??{diplomat:-4,defensive:-10,prepare:5,strike:0,rebelPrepare:20,rebelStrike:15};
 if(tuning){
 if(p.role===8)prob=clamp(prob+tuning.diplomat,5,97);
 if(p.role===3||p.role===7)prob=clamp(prob+tuning.defensive,5,97);
