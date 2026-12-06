@@ -31,6 +31,14 @@ function updateFloor(r){const f=r.floor;if(!f||r.phase!=='talk')return;const val
 const botProfiles=[
 {bias:48,memory:5,risk:18,contract:1.0},{bias:58,memory:4,risk:24,contract:.8},{bias:28,memory:3,risk:28,contract:.5},{bias:75,memory:7,risk:6,contract:1.3},{bias:55,memory:6,risk:15,contract:1.0},{bias:50,memory:8,risk:10,contract:1.1},{bias:42,memory:7,risk:22,contract:.7},{bias:65,memory:4,risk:5,contract:1.4},{bias:82,memory:6,risk:4,contract:1.5},{bias:33,memory:9,risk:30,contract:.6}];
 function botChoice(r,p,random=rand){const q=opponents(r,p)[0],history=p.history.filter(x=>x.opponent===q?.id),last=history.at(-1),profile=botProfiles[p.role]??botProfiles[5],bias=profile.bias;let prob=clamp(bias+((q?.trust??50)-50)*.65+(last?.otherAction==='C'?16:last?.otherAction==='D'?-26:0)+(r.event==='boom'?15:r.event==='crisis'?20:0)+(p.mission==='peace'?18:p.mission==='betray'?-18:0),8,94);const gap=Math.max(...r.players.map(x=>x.score))-p.score,remaining=cfg[r.mode].rounds-r.round;const contract=r.deals.find(d=>d.kind==='contract'&&d.status==='accepted'&&[d.from,d.to].includes(p.id)&&[d.from,d.to].includes(q?.id));const memory=history.reduce((sum,h)=>sum+(h.otherAction==='D'?-1:h.otherAction==='C'?1:0),0);prob=clamp(prob+Math.max(-18,Math.min(18,memory*profile.memory))+(contract?Math.min(35,contract.amount/1500*profile.contract):0)-(gap>=100000&&remaining<=2?profile.risk:0),5,97);if(r.players.length>=4&&profile.risk>=22){const recent=p.history.slice(-2);if(recent.length===2&&recent.every(h=>h.action==='C')&&q&&q.trust>=55&&!contract)prob=clamp(prob-35,5,97);else if(contract||q?.trust<40||p.history.at(-1)?.action==='D')prob=clamp(prob+22,5,97);}
+if(r.players.length>=4){
+const recent=p.history.slice(-2),prepared=recent.length===2&&recent.every(h=>h.action==='C');
+if(profile.risk>=22){
+if(!prepared||contract)prob=clamp(prob+18,5,97);
+if(prepared&&!contract&&q?.trust>=55)prob=clamp(prob-20,5,97);
+}
+if(p.role===8)prob=clamp(prob-12,5,90);
+}
 const action=random(100)<prob?'C':'D';const pref=action==='C'?['solidarity','truce','bond','shield','hedge','repute','recruit','invest','reserve']:['ambush','leverage','double','tax','sanction','bounty','revenge','invest','reserve'];const card=p.hand.find(k=>pref.includes(k))||(p.hand.length&&rand(100)<65?pick(p.hand):null);const final=r.round===cfg[r.mode].rounds,leading=p.score===Math.max(...r.players.map(x=>x.score));return {action,card,target:q?.id,skill:!p.used&&p.power>0&&(final||random(100)<22),finale:final?(leading?'secure':gap>=100000&&action==='D'?'comeback':action==='C'&&prob>=70?'loyal':'gamble'):'classic'};}
 function botNegotiate(r,p,random=rand){
 if(r.phase!=='talk'||!p.bot)return;
