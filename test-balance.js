@@ -25,3 +25,32 @@ for(const size of [2,4,6,10]){
  aiAudit[size]=stats;
 }
 console.log('P3 AI AUDIT 800 games '+JSON.stringify(aiAudit));
+
+const isolated={};
+for(const variant of ['noSkills','baseline']){
+const aiAudit={};
+for(const size of [4,10]){
+ const stats=Array.from({length:10},()=>({appearances:0,wins:0,actions:0,cooperate:0,contracts:0,fulfilled:0,claims:0,bluffs:0,challenges:0,exposed:0}));
+ for(let n=0;n<200;n++){
+  const f=a('create',{size,mode:'standard'});for(let i=1;i<size;i++)a('join',{code:f.state.code});
+  const r=rooms.get(f.state.code);a('start',{code:f.state.code,token:f.token});
+  for(const p of r.players){p.bot=true;stats[p.role].appearances++;if(variant==='noSkills')p.used=true;}
+  let guard=0;
+  while(r.phase!=='finished'){
+   assert(++guard<40,'AI game stalled');
+   if(variant==='noSkills')for(const p of r.players)p.used=true;
+   if(r.phase==='talk'){
+    for(let pass=0;pass<3;pass++)for(const p of r.players)botNegotiate(r,p);
+    for(const c of Object.values(r.claims)){const t=stats[r.players.find(p=>p.id===c.id).role];t.claims++;if(!c.truth)t.bluffs++;if(c.status!=='pending')t.challenges++;if(c.status==='false')t.exposed++;}
+   }
+   r.deadline=0;advance(r);
+  }
+  const top=Math.max(...r.players.map(p=>p.final)),winners=r.players.filter(p=>p.final===top).length;
+  for(const p of r.players){const t=stats[p.role];assert(Number.isFinite(p.final));if(p.final===top)t.wins+=1/winners;for(const h of p.history){t.actions++;if(h.action==='C')t.cooperate++;}for(const h of r.history){for(const d of h.deals.filter(d=>d.kind==='contract'&&[d.from,d.to].includes(p.id))){t.contracts++;if(h.rows.find(x=>x.id===p.id)?.action==='C')t.fulfilled++;}}}
+  rooms.delete(r.code);
+ }
+ aiAudit[size]=stats;
+}
+isolated[variant]=aiAudit;
+}
+console.log('P3 ISOLATION AUDIT '+JSON.stringify(isolated));
