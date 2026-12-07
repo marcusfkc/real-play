@@ -32,6 +32,10 @@ jobs:
                 const p=await b.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true});
                 const errors=[];p.on('pageerror',e=>errors.push(e.message));
                 await p.goto(url);
+                const cardIds='tax revenge ambush sanction blackmail bounty shield freeze counter insurance fortress hedge double invest leverage dividend subsidy bond intel audit recon wiretap forecast expose repute power recruit influence amnesty censure truce reserve exchange recycle solidarity laststand'.split(' ');
+                const assets=await p.evaluate(async ids=>Promise.all(ids.map(async id=>{const url='/cards/'+id+'.webp';const res=await fetch(url);const img=new Image();img.src=url;await img.decode();return {id,ok:res.ok&&res.headers.get('content-type')==='image/webp'&&img.naturalWidth>0&&img.naturalHeight>0};})),cardIds);
+                assert.equal(assets.filter(a=>a.ok).length,36);
+                console.log('PASS P4.3 all 36 card assets decoded',width);
                 await p.locator('#nick').fill('Mobile QA');
                 await p.locator('#size').selectOption('10');
                 await p.locator('#create').click();
@@ -47,6 +51,15 @@ jobs:
                 assert.deepEqual(portraits,Array.from({length:10},(_,i)=>'/portraits/role-'+i+'.webp'));
                 assert(await p.locator('#seats img.rolePortrait').evaluateAll(imgs=>imgs.every(i=>{const r=i.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(i).visibility==='visible'})));
                 console.log('PASS P4.2 ten decoded portraits in seats and roster',width);
+                await p.locator('#gameTabs button[data-tab="action"]').click();
+                await p.waitForFunction(()=>{const imgs=[...document.querySelectorAll('#hand img.cardIllustration')];return imgs.length>0&&imgs.every(i=>i.complete&&i.naturalWidth>0)});
+                const card=p.locator('#hand button.card').first();
+                await card.click();
+                assert.equal(await card.getAttribute('aria-pressed'),'true');
+                await card.click();
+                assert.equal(await card.getAttribute('aria-pressed'),'false');
+                assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'card overflow '+width);
+                console.log('PASS P4.3 hand art and selection',width);
                 assert.deepEqual(errors,[]);
                 console.log('PASS mobile lobby and game layout',width);
                 await p.close();
