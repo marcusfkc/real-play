@@ -96,6 +96,17 @@ jobs:
                       console.log('PASS P4.5 victory',width,size,tie,reducedMotion);
                     }
                   }
+                  for(let size=3;size<=10;size++){
+                    for(let tied=3;tied<=size;tied++){
+                      await p.evaluate(({size,tied})=>{const players=s.players.slice(0,size).map((q,i)=>({...q,name:'QA '+i,final:2000000-(i<tied?0:i*10000)})).reverse();reveal({...s,players,phase:'finished',report:null,history:[{rows:players.map(q=>({id:q.id,action:'C',delta:40000}))}]});},{size,tied});
+                      assert.equal(await p.locator('.victoryWinner').count(),tied);
+                      assert.equal(await p.locator('.victoryRank').count(),size);
+                      assert.deepEqual(await p.locator('.victoryRank>b').allTextContents(),Array.from({length:size},(_,i)=>String(i<tied?1:i+1)));
+                      assert.equal(await p.locator('.victoryHonours').count(),0);
+                      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'multi-tie overflow '+width);
+                      console.log('PASS P4.5 multi-tie',width,size,tied,reducedMotion);
+                    }
+                  }
                   const countdown=await p.evaluate(()=>{const v={...s,round:s.rounds,phase:'choose',deadline:Date.now()+10000};return [11,10,1,0].map(n=>{updateFinalCountdown(v,n);return document.getElementById('timer').classList.contains('finalCountdown');});});
                   assert.deepEqual(countdown,[false,true,true,false]);
                   assert.equal(await p.evaluate(()=>{updateFinalCountdown({...s,round:s.rounds,phase:'talk',deadline:Date.now()+1000},1);return document.getElementById('timer').classList.contains('finalCountdown');}),false);
