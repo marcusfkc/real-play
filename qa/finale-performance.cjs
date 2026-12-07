@@ -3,7 +3,7 @@ const { execFileSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 
 const rerenders = 100;
-const frameBudgetMs = 34;
+const frameBudgetMs = 20;
 const memoryBudgetKiB = 32 * 1024;
 
 // Linux CI measures browser, renderer, and GPU processes, including WebKit.
@@ -68,7 +68,6 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
     };
   });
 
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   const repeat = count => page.evaluate(async count => {
     const root = document.querySelector('#reveal');
     const initial = root.querySelectorAll('*').length;
@@ -79,10 +78,11 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
       await new Promise(resolve => requestAnimationFrame(resolve));
       bounded &&= root.querySelectorAll('*').length === initial &&
         root.querySelectorAll('.victorySparks i,.outcomeFx i').length === 32 &&
-        root.querySelectorAll('.victory').length === 1 &&
-        root.getAnimations({ subtree: true }).length === 0;
+        root.querySelectorAll('.victory').length === 1;
     }
-    return bounded;
+    await Promise.all(root.getAnimations({ subtree: true }).map(animation => animation.finished));
+    return bounded && root.getAnimations({ subtree: true })
+      .every(animation => animation.playState === 'finished');
   }, count);
   assert(await repeat(10), 'Warmup DOM and animation counts');
   const beforeKiB = browserMemoryKiB(browserPid);
@@ -93,7 +93,8 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
   console.log('P4.6.1 finale metrics', engine, width, JSON.stringify(result));
   assert.equal(metrics.visible, 21, 'Visible finale, winners and ranks');
   assert(!metrics.overflow, 'Finale has horizontal overflow');
-  assert(metrics.frames >= 60 && metrics.p95 <= frameBudgetMs,
-    'Finale frame budget exceeded: ' + JSON.stringify(result));
-  assert(growthKiB <= memoryBudgetKiB, 'Browser PSS grew beyond budget: ' + JSON.stringify(result));
+  const failures = [];
+  if (metrics.frames < 60 || metrics.p95 > frameBudgetMs) failures.push('frame budget');
+  if (growthKiB > memoryBudgetKiB) failures.push('browser PSS budget');
+  return failures.map(failure => engine + ' ' + width + ': ' + failure);
 };

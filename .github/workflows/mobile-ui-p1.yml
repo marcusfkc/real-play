@@ -27,6 +27,7 @@ jobs:
           (async()=>{
             const url='http://127.0.0.1:38123/syndicate';
             for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+            const performanceFailures=[];
             for(const engine of [chromium,webkit]){
             const browserServer=await engine.launchServer();
             try{
@@ -118,13 +119,14 @@ jobs:
                   assert.equal(await p.evaluate(()=>{updateFinalCountdown({...s,round:s.rounds,phase:'talk',deadline:Date.now()+1000},1);return document.getElementById('timer').classList.contains('finalCountdown');}),false);
                   console.log('PASS P4.5 countdown',width,reducedMotion);
                 }
-                await checkFinalePerformance(p,engine.name(),width,browserServer.process().pid);
+                performanceFailures.push(...await checkFinalePerformance(p,engine.name(),width,browserServer.process().pid));
                 assert.deepEqual(errors,[]);
                 console.log('PASS mobile lobby and game layout',width);
                 await p.close();
               }
             }finally{await browserServer.close();}
             }
+            assert.deepEqual(performanceFailures,[], 'P4.6.1 acceptance');
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
         env:
