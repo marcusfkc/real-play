@@ -61,6 +61,9 @@ jobs:
                 assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'card overflow '+width);
                 console.log('PASS P4.3 hand art and selection',width);
                 // Synthetic settled rounds exercise the real reveal renderer, not the game engine.
+                // Freeze network polling after live lobby/hand checks; fixture rendering must not race live state.
+                await p.route('**/*',route=>['fetch','xhr'].includes(route.request().resourceType())?route.abort():route.continue());
+                await p.waitForTimeout(500);
                 for(const reducedMotion of ['no-preference','reduce']){
                   await p.emulateMedia({reducedMotion});
                   for(const actions of [['C','C'],['C','D'],['D','D']]){
