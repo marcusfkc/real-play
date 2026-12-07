@@ -120,7 +120,7 @@ jobs:
                 await p.emulateMedia({reducedMotion:'no-preference'});
                 const metrics=await p.evaluate(async()=>{
                   const players=s.players.map(q=>({...q,final:2000000}));
-                  const v={...s,players,phase:'finished',history:[{rows:players.map(q=>({id:q.id,action:'C',delta:40000}))}]};
+                  const v={...s,players,phase:'finished',history:[{round:s.rounds,event:s.event,deals:[],rows:players.map(q=>({id:q.id,action:'C',delta:40000}))}]};
                   render(v);
                   const visible=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility==='visible';};
                   const initial=visible(document.querySelector('.victory'));
