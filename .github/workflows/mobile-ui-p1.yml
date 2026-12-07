@@ -33,7 +33,7 @@ jobs:
                 const errors=[];p.on('pageerror',e=>errors.push(e.message));
                 await p.goto(url);
                 await p.locator('#nick').fill('Mobile QA');
-                await p.locator('#size').selectOption('2');
+                await p.locator('#size').selectOption('10');
                 await p.locator('#create').click();
                 await p.locator('#room').waitFor();
                 assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow '+width);
@@ -42,6 +42,11 @@ jobs:
                 await p.locator('#start').click();
                 await p.locator('#gameTabs').waitFor();
                 assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'game overflow '+width);
+                await p.waitForFunction(()=>document.querySelectorAll('#seats img.rolePortrait').length===10 && document.querySelectorAll('#players img.rolePortrait').length===10 && [...document.querySelectorAll('img.rolePortrait')].every(i=>i.complete&&i.naturalWidth===128&&i.naturalHeight===128));
+                const portraits=await p.locator('#seats img.rolePortrait').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src')).sort());
+                assert.deepEqual(portraits,Array.from({length:10},(_,i)=>'/portraits/role-'+i+'.webp'));
+                assert(await p.locator('#seats img.rolePortrait').evaluateAll(imgs=>imgs.every(i=>{const r=i.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(i).visibility==='visible'})));
+                console.log('PASS P4.2 ten decoded portraits in seats and roster',width);
                 assert.deepEqual(errors,[]);
                 console.log('PASS mobile lobby and game layout',width);
                 await p.close();
