@@ -96,3 +96,16 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
 @media (prefers-reduced-motion: reduce) {
   .table:after { animation: none; }
 }
+
+/* P4.6.1: bound paint surfaces and animate the ceremony as groups on mobile.
+   Keep the card flip, outcome colours, portraits, ranking and particle artwork. */
+@media(max-width:600px) and (prefers-reduced-motion:no-preference){
+  #reveal .victoryWinner,#reveal .victoryRank{animation:none}
+  #reveal .victoryWinners{animation:victoryEnter .8s .2s backwards}
+  #reveal .victoryRanks{animation:victoryEnter .4s .4s backwards}
+  #reveal .victorySparks{bottom:auto;height:260px}
+  #reveal .outcomeFx{bottom:auto;height:220px}
+  #reveal .victoryWinner img{box-shadow:0 0 8px #e9c47d66}
+  #reveal .outcomeFx i{box-shadow:none}
+  #game:has(#reveal .victory) .table:after{animation:none;opacity:.65}
+}
