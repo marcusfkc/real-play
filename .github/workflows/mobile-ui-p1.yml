@@ -60,6 +60,25 @@ jobs:
                 assert.equal(await card.getAttribute('aria-pressed'),'false');
                 assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'card overflow '+width);
                 console.log('PASS P4.3 hand art and selection',width);
+                // Synthetic settled rounds exercise the real reveal renderer, not the game engine.
+                for(const reducedMotion of ['no-preference','reduce']){
+                  await p.emulateMedia({reducedMotion});
+                  for(const actions of [['C','C'],['C','D'],['D','D']]){
+                    const expected=actions.every(a=>a==='C')?'all-cooperate':actions.every(a=>a==='D')?'all-betray':'mixed';
+                    await p.evaluate(actions=>{const ids=s.players.slice(0,2).map(q=>q.id);reveal({...s,phase:'result',history:[{rows:actions.map((action,i)=>({id:ids[i],action,card:null,delta:i===0?40000:-15000}))}]});},actions);
+                    assert.equal(await p.locator('#reveal').getAttribute('data-outcome'),expected);
+                    assert.equal(await p.locator('#reveal .flip').count(),2);
+                    assert.equal(await p.locator('#reveal .front.bad').count(),actions.filter(a=>a==='D').length);
+                    assert.equal(await p.locator('#reveal .outcomeFx i').count(),12);
+                    assert.equal(await p.locator('#reveal .revealDelta.loss').count(),1);
+                    assert.equal(await p.locator('#reveal .revealDelta.profit').count(),1);
+                    assert.equal(await p.locator('#reveal .fracture').evaluate(e=>getComputedStyle(e).display==='none'),expected==='all-cooperate');
+                    assert.equal(await p.locator('#reveal .outcomeFx').evaluate(e=>getComputedStyle(e).display==='none'),reducedMotion==='reduce');
+                    assert.equal(await p.locator('#reveal .flip').first().evaluate(e=>getComputedStyle(e).animationName),reducedMotion==='reduce'?'none':'cinematicFlip');
+                    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'reveal overflow '+width);
+                    console.log('PASS P4.4 reveal',width,expected,reducedMotion);
+                  }
+                }
                 assert.deepEqual(errors,[]);
                 console.log('PASS mobile lobby and game layout',width);
                 await p.close();
