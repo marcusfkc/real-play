@@ -103,3 +103,43 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
   contain: layout paint;
   overflow: clip;
 }
+
+/* Flip a single plane. The front replaces the back when the plane is edge-on. */
+#reveal .flip {
+  transform-style: flat;
+  animation-delay: var(--flip-delay);
+}
+
+#reveal .flip .face {
+  backface-visibility: visible;
+  animation: flipBack .85s var(--flip-delay) step-end backwards;
+  visibility: hidden;
+}
+
+#reveal .flip .front {
+  animation-name: flipFront;
+  transform: scaleX(-1);
+  visibility: visible;
+}
+
+@keyframes flipBack {
+  0% { visibility: visible; }
+  31.22%, 100% { visibility: hidden; }
+}
+@keyframes flipFront {
+  0% { visibility: hidden; }
+  31.22%, 100% { visibility: visible; }
+}
+
+#reveal .flip.settled,
+#reveal .flip.settled .face {
+  animation: none;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #reveal .flip,
+  #reveal .flip .front {
+    transform: none;
+  }
+}
