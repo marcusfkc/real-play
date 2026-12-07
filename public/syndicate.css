@@ -64,3 +64,6 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
 
 /* P4.2 portrait slots */
 .rolePortrait{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}.avatar:has(.rolePortrait){width:30px;height:30px;vertical-align:middle}.seat .rolePortrait{position:absolute;inset:0}
+
+/* P4.3 cinematic card art */
+#strategy .cardEmblem{width:100%;height:56px;border-radius:5px;outline:none;overflow:hidden;position:relative;margin:3px auto;background:#17141b}#strategy .cardIllustration{width:100%;height:100%;object-fit:cover;display:block}#strategy .cardIllustration[hidden],.rolePortrait[hidden]{display:none}#strategy .cardEmblem span[hidden]{display:none}#strategy .card{min-height:166px}#strategy .card small{color:#f2e8db}#strategy .card.selected .cardEmblem{box-shadow:0 0 10px var(--ink)}
