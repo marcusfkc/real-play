@@ -85,15 +85,11 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
       .every(animation => animation.playState === 'finished');
   }, count);
   assert(await repeat(10), 'Warmup DOM and animation counts');
-  await page.requestGC();
   const beforeKiB = browserMemoryKiB(browserPid);
   assert(await repeat(rerenders), 'Repeated DOM, particle and animation counts');
-  const beforeGcKiB = browserMemoryKiB(browserPid);
-  await page.requestGC();
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const afterKiB = browserMemoryKiB(browserPid);
   const growthKiB = afterKiB - beforeKiB;
-  const result = { ...metrics, rerenders, beforeKiB, beforeGcKiB, afterKiB, growthKiB };
+  const result = { ...metrics, rerenders, beforeKiB, afterKiB, growthKiB };
   console.log('P4.6.1 finale metrics', engine, width, JSON.stringify(result));
   assert.equal(metrics.visible, 21, 'Visible finale, winners and ranks');
   assert(!metrics.overflow, 'Finale has horizontal overflow');
