@@ -96,3 +96,10 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
 @media (prefers-reduced-motion: reduce) {
   .table:after { animation: none; }
 }
+
+/* Keep clipped effects from invalidating paint and layout outside their bounds. */
+.outcomeFx,
+.victorySparks {
+  contain: layout paint;
+  overflow: clip;
+}
