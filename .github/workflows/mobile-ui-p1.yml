@@ -23,12 +23,14 @@ jobs:
           node <<'JS'
           const {chromium,webkit}=require('playwright');
           const assert=require('node:assert/strict');
+          const checkFinalePerformance=require('./qa/finale-performance.cjs');
           (async()=>{
             const url='http://127.0.0.1:38123/syndicate';
             for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
             for(const engine of [chromium,webkit]){
-            const b=await engine.launch();
+            const browserServer=await engine.launchServer();
             try{
+              const b=await engine.connect(browserServer.wsEndpoint());
               for(const width of [320,375,390,430]){
                 const p=await b.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true});
                 const errors=[];p.on('pageerror',e=>errors.push(e.message));
@@ -116,28 +118,12 @@ jobs:
                   assert.equal(await p.evaluate(()=>{updateFinalCountdown({...s,round:s.rounds,phase:'talk',deadline:Date.now()+1000},1);return document.getElementById('timer').classList.contains('finalCountdown');}),false);
                   console.log('PASS P4.5 countdown',width,reducedMotion);
                 }
-                // P4.6: real render path, visible final screen, repeated DOM replacement and frame timing.
-                await p.emulateMedia({reducedMotion:'no-preference'});
-                const metrics=await p.evaluate(async()=>{
-                  const players=s.players.map(q=>({...q,final:2000000}));
-                  const v={...s,players,phase:'finished',history:[{round:s.rounds,event:s.event,deals:[],rows:players.map(q=>({id:q.id,action:'C',delta:40000}))}]};
-                  render(v);
-                  const visible=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility==='visible';};
-                  const initial=visible(document.querySelector('.victory'));
-                  const counts=[];
-                  for(let i=0;i<20;i++){reveal(v);counts.push(document.querySelectorAll('.victorySparks i,.outcomeFx i').length);}
-                  const frames=[];let prev=performance.now();const start=prev;
-                  await new Promise(resolve=>{function frame(t){frames.push(t-prev);prev=t;if(t-start<1200)requestAnimationFrame(frame);else resolve();}requestAnimationFrame(frame);});
-                  return {initial,counts,visible:[...document.querySelectorAll('.victoryWinner,.victoryRank')].every(visible),overflow:document.documentElement.scrollWidth>innerWidth+1,frames:frames.length,p95:frames.sort((a,b)=>a-b)[Math.floor(frames.length*.95)],max:Math.max(...frames)};
-                });
-                assert(metrics.initial&&metrics.visible&&!metrics.overflow,'visible final layout '+JSON.stringify(metrics));
-                assert(metrics.counts.every(n=>n===32),'particle accumulation');
-                console.log('PASS P4.6 visible final and bounded particles',engine.name(),width,JSON.stringify(metrics));
+                await checkFinalePerformance(p,engine.name(),width,browserServer.process().pid);
                 assert.deepEqual(errors,[]);
                 console.log('PASS mobile lobby and game layout',width);
                 await p.close();
               }
-            }finally{await b.close();}
+            }finally{await browserServer.close();}
             }
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS

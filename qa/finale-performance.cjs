@@ -1,0 +1,99 @@
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { readFileSync } = require('node:fs');
+
+const rerenders = 100;
+const frameBudgetMs = 34;
+const memoryBudgetKiB = 32 * 1024;
+
+// Linux CI measures browser, renderer, and GPU processes, including WebKit.
+function browserMemoryKiB(root) {
+  const children = new Map();
+  for (const row of execFileSync('ps', ['-eo', 'pid=,ppid='], { encoding: 'utf8' }).trim().split('\n')) {
+    const [pid, parent] = row.trim().split(/\s+/).map(Number);
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(pid);
+  }
+  let total = 0;
+  const pending = [root];
+  for (const pid of pending) {
+    pending.push(...(children.get(pid) ?? []));
+    try {
+      const pss = readFileSync('/proc/' + pid + '/smaps_rollup', 'utf8').match(/^Pss:\s+(\d+) kB/m);
+      assert(pss, 'Missing proportional set size for PID ' + pid);
+      total += Number(pss[1]);
+    } catch (error) {
+      if (error.code !== 'ENOENT' && error.code !== 'ESRCH') throw error;
+    }
+  }
+  assert(total > 0, 'Browser process memory must be measurable');
+  return total;
+}
+
+module.exports = async function checkFinalePerformance(page, engine, width, browserPid) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const metrics = await page.evaluate(async () => {
+    const players = s.players.map(player => ({ ...player, final: 2000000 }));
+    const history = [{
+      round: s.rounds, event: s.event, deals: [],
+      rows: players.map(player => ({ id: player.id, action: 'C', delta: 40000 })),
+    }];
+    const finale = { ...s, players, phase: 'finished', round: s.rounds, deadline: null, history };
+    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const visible = element => {
+      const { width, height } = element.getBoundingClientRect();
+      return width > 0 && height > 0 && getComputedStyle(element).visibility === 'visible';
+    };
+    // Warm the portrait cache and discard old animation work from the layout matrix.
+    reveal(finale);
+    await Promise.all([...document.querySelectorAll('.victory img')].map(image => image.decode()));
+    await Promise.all(document.querySelector('#reveal').getAnimations({ subtree: true })
+      .map(animation => animation.finished));
+    const start = await nextFrame();
+    render(finale);
+    const frames = [];
+    let previous = start;
+    while (previous - start < 2400) {
+      const now = await nextFrame();
+      frames.push(now - previous);
+      previous = now;
+    }
+    frames.sort((a, b) => a - b);
+    return {
+      frames: frames.length,
+      p95: frames[Math.ceil(frames.length * 0.95) - 1],
+      max: frames.at(-1),
+      visible: [...document.querySelectorAll('.victory,.victoryWinner,.victoryRank')].filter(visible).length,
+      overflow: document.documentElement.scrollWidth > innerWidth + 1,
+    };
+  });
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const repeat = count => page.evaluate(async count => {
+    const root = document.querySelector('#reveal');
+    const initial = root.querySelectorAll('*').length;
+    let bounded = true;
+    for (let i = 0; i < count; i++) {
+      reveal(s);
+      // Give the browser a paint opportunity between replacements.
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      bounded &&= root.querySelectorAll('*').length === initial &&
+        root.querySelectorAll('.victorySparks i,.outcomeFx i').length === 32 &&
+        root.querySelectorAll('.victory').length === 1 &&
+        root.getAnimations({ subtree: true }).length === 0;
+    }
+    return bounded;
+  }, count);
+  assert(await repeat(10), 'Warmup DOM and animation counts');
+  const beforeKiB = browserMemoryKiB(browserPid);
+  assert(await repeat(rerenders), 'Repeated DOM, particle and animation counts');
+  const afterKiB = browserMemoryKiB(browserPid);
+  const growthKiB = afterKiB - beforeKiB;
+  const result = { ...metrics, rerenders, beforeKiB, afterKiB, growthKiB };
+  console.log('P4.6.1 finale metrics', engine, width, JSON.stringify(result));
+  assert.equal(metrics.visible, 21, 'Visible finale, winners and ranks');
+  assert(!metrics.overflow, 'Finale has horizontal overflow');
+  assert(metrics.frames >= 60 && metrics.p95 <= frameBudgetMs,
+    'Finale frame budget exceeded: ' + JSON.stringify(result));
+  assert(growthKiB <= memoryBudgetKiB, 'Browser PSS grew beyond budget: ' + JSON.stringify(result));
+};
