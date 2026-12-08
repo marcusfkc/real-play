@@ -118,3 +118,19 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
 #reveal .outcomeFx{animation:particleField .95s .35s ease-out;opacity:0}
 }
 @keyframes particleField{0%{opacity:0;transform:scale(.65)}25%{opacity:1}100%{opacity:0;transform:scale(1.1)}}
+
+/* P4.6.1 mobile: simulate the flip with flat scale and a discrete face swap.
+   Preserve card faces, stagger, duration and reduced-motion behaviour. */
+@media(max-width:600px){
+ #reveal .flip{transform:none;transform-style:flat}
+ #reveal .flip .face{backface-visibility:visible;transform:none}
+ #reveal .flip .face:not(.front){visibility:hidden}
+}
+@media(max-width:600px) and (prefers-reduced-motion:no-preference){
+ #reveal .flip{animation-name:flatCardFlip}
+ #reveal .flip .face:not(.front){animation:flatBack .85s steps(1,end) backwards;animation-delay:inherit}
+ #reveal .flip .front{animation:flatFront .85s steps(1,end) backwards;animation-delay:inherit}
+}
+@keyframes flatCardFlip{0%,15%{transform:scaleX(1)}50%{transform:scaleX(.04)}100%{transform:scaleX(1)}}
+@keyframes flatBack{0%{visibility:visible}50%,100%{visibility:hidden}}
+@keyframes flatFront{0%{visibility:hidden}50%,100%{visibility:visible}}
