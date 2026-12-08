@@ -50,7 +50,10 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
     await Promise.all(document.querySelector('#reveal').getAnimations({ subtree: true })
       .map(animation => animation.finished));
     const start = await nextFrame();
+    document.querySelector('#reveal').replaceChildren();
     render(finale);
+    if (!document.querySelector('#reveal').firstElementChild) reveal(finale);
+    const activeAnimations = document.querySelector('#reveal').getAnimations({ subtree: true }).length;
     const frames = [];
     let previous = start;
     while (previous - start < 2400) {
@@ -60,6 +63,7 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
     }
     frames.sort((a, b) => a - b);
     return {
+      activeAnimations,
       frames: frames.length,
       p95: frames[Math.ceil(frames.length * 0.95) - 1],
       max: frames.at(-1),
@@ -68,12 +72,15 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
     };
   });
 
-  const repeat = count => page.evaluate(async count => {
+  const repeat = (count, rebuild = false) => page.evaluate(async ({count, rebuild}) => {
     const root = document.querySelector('#reveal');
     const initial = root.querySelectorAll('*').length;
     let bounded = true;
     for (let i = 0; i < count; i++) {
-      reveal(s);
+      const previous = root.firstElementChild;
+      const fixture = rebuild ? {...s, history: s.history.map((h,j)=>j===s.history.length-1?{...h,rows:h.rows.map((row,k)=>k===0?{...row,delta:row.delta+i+1}:row)}:h)} : s;
+      reveal(fixture);
+      bounded &&= rebuild ? root.firstElementChild !== previous : root.firstElementChild === previous;
       // Give the browser a paint opportunity between replacements.
       await new Promise(resolve => requestAnimationFrame(resolve));
       bounded &&= root.querySelectorAll('*').length === initial &&
@@ -83,18 +90,25 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
     await Promise.all(root.getAnimations({ subtree: true }).map(animation => animation.finished));
     return bounded && root.getAnimations({ subtree: true })
       .every(animation => animation.playState === 'finished');
-  }, count);
+  }, {count, rebuild});
   assert(await repeat(10), 'Warmup DOM and animation counts');
   const beforeKiB = browserMemoryKiB(browserPid);
   assert(await repeat(rerenders), 'Repeated DOM, particle and animation counts');
   const afterKiB = browserMemoryKiB(browserPid);
+  assert(await repeat(10, true), 'Warmup distinct settlement rebuilds');
+  const rebuildBeforeKiB = browserMemoryKiB(browserPid);
+  assert(await repeat(rerenders, true), 'Distinct settlement DOM rebuilds');
+  const rebuildAfterKiB = browserMemoryKiB(browserPid);
+  const rebuildGrowthKiB = rebuildAfterKiB - rebuildBeforeKiB;
   const growthKiB = afterKiB - beforeKiB;
-  const result = { ...metrics, rerenders, beforeKiB, afterKiB, growthKiB };
+  const result = { ...metrics, rerenders, beforeKiB, afterKiB, growthKiB, rebuildBeforeKiB, rebuildAfterKiB, rebuildGrowthKiB };
   console.log('P4.6.1 finale metrics', engine, width, JSON.stringify(result));
+  assert(metrics.activeAnimations > 0, 'Actual finale animation must run');
   assert.equal(metrics.visible, 21, 'Visible finale, winners and ranks');
   assert(!metrics.overflow, 'Finale has horizontal overflow');
   const failures = [];
   if (metrics.frames < 60 || metrics.p95 > frameBudgetMs) failures.push('frame budget');
   if (growthKiB > memoryBudgetKiB) failures.push('browser PSS budget');
+  if (rebuildGrowthKiB > memoryBudgetKiB) failures.push('distinct rebuild browser PSS budget');
   return failures.map(failure => engine + ' ' + width + ': ' + failure);
 };
