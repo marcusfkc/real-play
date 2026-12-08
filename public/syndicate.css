@@ -110,6 +110,11 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
   #game:has(#reveal .victory) .table:after{animation:none;opacity:.65}
 }
 
-/* P4.6.1 isolate settlement layout and paint; retain all animation artwork. */
-#reveal .revealDeck,#reveal .victoryRanks,#reveal .victoryWinners{contain:layout paint}
-#reveal .outcomeFx,#reveal .victorySparks{contain:strict}
+/* P4.6.1 mobile: share particle animation surfaces via a single animated parent per effect. */
+@media(max-width:600px) and (prefers-reduced-motion:no-preference){
+#reveal .victorySparks i{animation:none;opacity:.8;transform:none;top:calc(var(--x) * .7)}
+#reveal .victorySparks{animation:victorySpark 1.8s ease-out;opacity:0}
+#reveal .outcomeFx i{animation:none;opacity:.85;transform:rotate(var(--angle)) translateX(var(--distance))}
+#reveal .outcomeFx{animation:particleField .95s .35s ease-out;opacity:0}
+}
+@keyframes particleField{0%{opacity:0;transform:scale(.65)}25%{opacity:1}100%{opacity:0;transform:scale(1.1)}}
