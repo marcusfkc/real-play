@@ -81,7 +81,9 @@ jobs:
                     assert.equal(await p.locator('#reveal .revealDelta.profit').count(),1);
                     assert.equal(await p.locator('#reveal .fracture').evaluate(e=>getComputedStyle(e).display==='none'),expected==='all-cooperate');
                     assert.equal(await p.locator('#reveal .outcomeFx').evaluate(e=>getComputedStyle(e).display==='none'),reducedMotion==='reduce');
-                    assert.equal(await p.locator('#reveal .flip').first().evaluate(e=>getComputedStyle(e).animationName),reducedMotion==='reduce'?'none':'cinematicFlip');
+                    assert.equal(await p.locator('#reveal .flip').first().evaluate(e=>getComputedStyle(e).animationName),reducedMotion==='reduce'?'none':'flatCardFlip');
+                    await p.evaluate(async()=>{await Promise.all(document.querySelector('#reveal').getAnimations({subtree:true}).map(a=>a.finished));});
+                    assert(await p.locator('#reveal .flip').evaluateAll(es=>es.every(e=>getComputedStyle(e.querySelector('.front')).visibility==='visible'&&getComputedStyle(e.querySelector('.face:not(.front)')).visibility==='hidden')),'Final card face visibility');
                     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'reveal overflow '+width);
                     console.log('PASS P4.4 reveal',width,expected,reducedMotion);
                   }
