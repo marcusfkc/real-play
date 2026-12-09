@@ -134,3 +134,16 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
 @keyframes flatCardFlip{0%,15%{transform:scaleX(1)}50%{transform:scaleX(.04)}100%{transform:scaleX(1)}}
 @keyframes flatBack{0%{visibility:visible}50%,100%{visibility:hidden}}
 @keyframes flatFront{0%{visibility:hidden}50%,100%{visibility:visible}}
+
+/* P4.6.1: bound the mobile settlement paint cost without removing artwork. */
+@media(max-width:600px){
+ #reveal .victoryCrown{text-shadow:0 0 8px #e6b95d}
+ #reveal .victoryWinner img{box-shadow:0 0 4px #e9c47d66}
+ #reveal .victory{background:radial-gradient(ellipse 100% 240px at top,#5b4528,#19161a)}
+ #reveal .flip .face{box-shadow:none}
+ #reveal .victoryRanks,#reveal .victoryWinners{animation-timing-function:ease-out}
+}
+@media(max-width:600px) and (prefers-reduced-motion:no-preference){
+ #reveal .revealDelta{animation:none}
+ #reveal .revealDeck{animation:deltaAppear .35s ease-out backwards}
+}
