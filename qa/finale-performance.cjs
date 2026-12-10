@@ -110,5 +110,65 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
   if (metrics.frames < 60 || metrics.p95 > frameBudgetMs) failures.push('frame budget');
   if (growthKiB > memoryBudgetKiB) failures.push('browser PSS budget');
   if (rebuildGrowthKiB > memoryBudgetKiB) failures.push('distinct rebuild browser PSS budget');
+  // Diagnostic matrix runs AFTER the unchanged acceptance measurements.
+  // Each variant replaces the same DOM subtree; browser caches are shared.
+  if (engine === 'webkit') {
+    for (const mode of ['dom','images','animation','full']) {
+      await page.evaluate(({mode}) => {
+        const root = document.querySelector('#reveal');
+        const template = document.createElement('template');
+        template.innerHTML = root.innerHTML;
+        const images = mode === 'images' || mode === 'full';
+        const motion = mode === 'animation' || mode === 'full';
+        if (!images) for (const img of template.content.querySelectorAll('img')) {
+          img.removeAttribute('src'); img.removeAttribute('srcset');
+        }
+        const style = document.createElement('style');
+        style.id = 'finale-diagnostic-style';
+        if (!motion) style.textContent = '#reveal, #reveal *, #reveal *::before, #reveal *::after { animation: none !important; transition: none !important; }';
+        document.head.append(style);
+        window.__finaleDiagnostic = template;
+        root.replaceChildren(template.content.cloneNode(true));
+      }, {mode});
+      try {
+        const rebuild = count => page.evaluate(async count => {
+          const root = document.querySelector('#reveal');
+          const template = window.__finaleDiagnostic;
+          const expected = template.content.querySelectorAll('*').length;
+          let active = 0;
+          for (let i=0;i<count;i++) {
+            const old = root.firstElementChild;
+            root.replaceChildren(template.content.cloneNode(true));
+            if (root.firstElementChild === old || root.querySelectorAll('*').length !== expected) throw Error('Diagnostic rebuild invariant');
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            active = Math.max(active,root.getAnimations({subtree:true}).length);
+          }
+          return active;
+        },count);
+        await rebuild(10);
+        await page.waitForTimeout(2000);
+        const baseline = browserMemoryKiB(browserPid);
+        const samples = [];
+        let active = 0;
+        for (let i=1;i<=4;i++) {
+          active = Math.max(active,await rebuild(25));
+          samples.push({rebuilds:i*25,pssKiB:browserMemoryKiB(browserPid)});
+        }
+        await page.waitForTimeout(2500);
+        const settledKiB = browserMemoryKiB(browserPid);
+        await page.waitForTimeout(5000);
+        const idleKiB = browserMemoryKiB(browserPid);
+        console.log('P4.6.1 diagnostic',engine,width,JSON.stringify({mode,baseline,samples,settledKiB,idleKiB,active,settledGrowthKiB:settledKiB-baseline,idleGrowthKiB:idleKiB-baseline}));
+      } finally {
+        await page.evaluate(()=>{
+          document.querySelector('#finale-diagnostic-style')?.remove();
+          delete window.__finaleDiagnostic;
+          document.querySelector('#reveal').replaceChildren();
+          reveal(s);
+        });
+        await page.waitForTimeout(2000);
+      }
+    }
+  }
   return failures.map(failure => engine + ' ' + width + ': ' + failure);
 };
