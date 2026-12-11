@@ -54,7 +54,7 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
     render(finale);
     if (!document.querySelector('#reveal').firstElementChild) reveal(finale);
     const activeAnimations = document.querySelector('#reveal').getAnimations({ subtree: true }).length;
-    const frames = [];
+    const frames = [], timeline = [];
     let previous = start;
     const animations = document.querySelector('#reveal').getAnimations({subtree:true});
     const duration = Math.max(2400,...animations.map(a=>a.effect.getComputedTiming().endTime));
@@ -62,10 +62,14 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
     while (previous - start < duration || animations.some(a=>a.playState==='running'||a.playState==='pending')) {
       const now = await nextFrame();
       frames.push(now - previous);
+      timeline.push({at:previous-start,ms:now-previous});
       previous = now;
     }
+    const segments = Array.from({length:Math.ceil(duration/400)},(_,i)=>{const values=timeline.filter(f=>f.at>=i*400&&f.at<(i+1)*400).map(f=>f.ms).sort((a,b)=>a-b);return {startMs:i*400,count:values.length,p95:values[Math.ceil(values.length*.95)-1],max:values.at(-1),over20:values.filter(v=>v>20).length};});
     frames.sort((a, b) => a - b);
     return {
+      segments,
+      slowFrames:timeline.filter(f=>f.ms>20),
       activeAnimations,
       duration,
       sampledMs:previous-start,
