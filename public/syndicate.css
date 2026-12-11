@@ -160,3 +160,9 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
  #reveal .victoryRanks{animation-delay:1.6s}
  #reveal .victorySparks{animation-delay:1.6s}
 }
+
+/* P4.6.1: keep large portrait and ranking surfaces stationary during their entrance. */
+@media(max-width:600px) and (prefers-reduced-motion:no-preference){
+ #reveal .victoryWinners,#reveal .victoryRanks{animation-name:ceremonyFade}
+}
+@keyframes ceremonyFade{from{opacity:0}to{opacity:1}}
