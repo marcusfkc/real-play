@@ -153,3 +153,10 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
  #reveal .flip{contain:layout paint}
  #reveal .flip .face{background-image:none}
 }
+
+/* P4.6.1: sequence victory effects after the card reveal rather than overlap their paint peaks. */
+@media(max-width:600px) and (prefers-reduced-motion:no-preference){
+ #reveal .victoryWinners{animation-delay:1.6s}
+ #reveal .victoryRanks{animation-delay:1.6s}
+ #reveal .victorySparks{animation-delay:1.6s}
+}
