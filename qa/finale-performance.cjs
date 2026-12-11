@@ -56,7 +56,10 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
     const activeAnimations = document.querySelector('#reveal').getAnimations({ subtree: true }).length;
     const frames = [];
     let previous = start;
-    while (previous - start < 2400) {
+    const animations = document.querySelector('#reveal').getAnimations({subtree:true});
+    const duration = Math.max(2400,...animations.map(a=>a.effect.getComputedTiming().endTime));
+    if(!Number.isFinite(duration)||duration>10000)throw Error('Invalid finale animation duration');
+    while (previous - start < duration || animations.some(a=>a.playState==='running'||a.playState==='pending')) {
       const now = await nextFrame();
       frames.push(now - previous);
       previous = now;
@@ -64,6 +67,8 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
     frames.sort((a, b) => a - b);
     return {
       activeAnimations,
+      duration,
+      sampledMs:previous-start,
       frames: frames.length,
       p95: frames[Math.ceil(frames.length * 0.95) - 1],
       max: frames.at(-1),
