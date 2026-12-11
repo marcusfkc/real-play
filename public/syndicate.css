@@ -147,3 +147,9 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
  #reveal .revealDelta{animation:none}
  #reveal .revealDeck{animation:deltaAppear .35s ease-out backwards}
 }
+
+/* Mobile flip: isolate each card's paint bounds while preserving face timing. */
+@media(max-width:600px){
+ #reveal .flip{contain:layout paint}
+ #reveal .flip .face{background-image:none}
+}
