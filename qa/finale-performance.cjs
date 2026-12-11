@@ -79,7 +79,7 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
     for (let i = 0; i < count; i++) {
       const previous = root.firstElementChild;
       const fixture = rebuild ? {...s, history: s.history.map((h,j)=>j===s.history.length-1?{...h,rows:h.rows.map((row,k)=>k===0?{...row,delta:row.delta+i+1}:row)}:h)} : s;
-      reveal(fixture);
+      reveal(fixture,{forceRebuild:rebuild});
       bounded &&= rebuild ? root.firstElementChild !== previous : root.firstElementChild === previous;
       // Give the browser a paint opportunity between replacements.
       await new Promise(resolve => requestAnimationFrame(resolve));
@@ -110,6 +110,33 @@ module.exports = async function checkFinalePerformance(page, engine, width, brow
   if (metrics.frames < 60 || metrics.p95 > frameBudgetMs) failures.push('frame budget');
   if (growthKiB > memoryBudgetKiB) failures.push('browser PSS budget');
   if (rebuildGrowthKiB > memoryBudgetKiB) failures.push('distinct rebuild browser PSS budget');
+  // Production incremental path: retain actual nodes and verify changed values.
+  const incremental = count => page.evaluate(async count => {
+    const root=document.querySelector('#reveal');
+    reveal(s);
+    const original=[...root.querySelectorAll('*')];
+    const frames=[];
+    let previous=await new Promise(resolve=>requestAnimationFrame(resolve));
+    for(let i=0;i<count;i++){
+      const delta=50000+i*1000;
+      const fixture={...s,history:s.history.map((h,j)=>j===s.history.length-1?{...h,rows:h.rows.map((row,k)=>k===0?{...row,delta}:row)}:h)};
+      reveal(fixture);
+      const nodes=[...root.querySelectorAll('*')];
+      if(nodes.length!==original.length||nodes.some((node,j)=>node!==original[j]))throw Error('Incremental node identity');
+      if(root.querySelector('.revealDelta').textContent!==fmt(delta))throw Error('Incremental delta content');
+      const now=await new Promise(resolve=>requestAnimationFrame(resolve));
+      frames.push(now-previous);previous=now;
+    }
+    frames.sort((a,b)=>a-b);
+    return {count,p95:frames[Math.ceil(frames.length*.95)-1],nodes:original.length};
+  },count);
+  await incremental(10);
+  const incrementalBeforeKiB=browserMemoryKiB(browserPid);
+  const incrementalMetrics=await incremental(rerenders);
+  const incrementalGrowthKiB=browserMemoryKiB(browserPid)-incrementalBeforeKiB;
+  console.log('P4.6.1 incremental metrics',engine,width,JSON.stringify({...incrementalMetrics,incrementalGrowthKiB}));
+  if(incrementalMetrics.p95>frameBudgetMs)failures.push('incremental frame budget');
+  if(incrementalGrowthKiB>memoryBudgetKiB)failures.push('incremental PSS budget');
   // Diagnostic matrix runs AFTER the unchanged acceptance measurements.
   // Each variant replaces the same DOM subtree; browser caches are shared.
   if (engine === 'webkit') {
