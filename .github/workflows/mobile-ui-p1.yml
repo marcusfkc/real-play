@@ -8,7 +8,7 @@ permissions:
 jobs:
   mobile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -122,6 +122,27 @@ jobs:
                   console.log('PASS P4.5 countdown',width,reducedMotion);
                 }
                 performanceFailures.push(...await checkFinalePerformance(p,engine.name(),width,browserServer.process().pid));
+                // P5.1: real Web Audio context, user gesture, mute and oscillator lifecycle.
+                await p.locator('#sound').click();
+                await p.waitForFunction(()=>sound&&audioCtx?.state==='running');
+                const cueResults=await p.evaluate(async()=>{
+                  const results=[];
+                  for(const name of Object.keys(gameCues)){
+                    gameCue(name);
+                    const count=gameCueNodes.size;
+                    await new Promise(r=>setTimeout(r,1000));
+                    results.push({name,count,remaining:gameCueNodes.size});
+                  }
+                  gameCue('victory');
+                  return results;
+                });
+                assert.equal(cueResults.length,9);
+                assert.deepEqual(cueResults.map(r=>r.count),[2,2,2,3,2,2,4,1,1]);
+                assert(cueResults.every(r=>r.remaining===0),'Cue nodes must be released');
+                await p.locator('#sound').click();
+                await p.waitForFunction(()=>!sound&&gameCueNodes.size===0);
+                assert.equal(await p.evaluate(()=>{gameCue('victory');return gameCueNodes.size}),0);
+                console.log('PASS P5.1 nine cues, mute and node cleanup',engine.name(),width);
                 assert.deepEqual(errors,[]);
                 console.log('PASS mobile lobby and game layout',width);
                 await p.close();
