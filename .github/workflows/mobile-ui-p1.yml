@@ -123,6 +123,9 @@ jobs:
                 }
                 performanceFailures.push(...await checkFinalePerformance(p,engine.name(),width,browserServer.process().pid));
                 // P5.1: real Web Audio context, user gesture, mute and oscillator lifecycle.
+                const settings=p.locator('header details.settings');
+                if(await settings.getAttribute('open')===null)await settings.locator('summary').click();
+                await p.locator('#sound').waitFor({state:'visible'});
                 await p.locator('#sound').click();
                 await p.waitForFunction(()=>sound&&audioCtx?.state==='running');
                 const cueResults=await p.evaluate(async()=>{
