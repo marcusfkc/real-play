@@ -161,3 +161,10 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
  #reveal .victorySparks{animation-delay:1.6s}
 }
 
+
+/* Keep the outcome pulse after the staggered card flips to reduce overlapping paint. */
+@media(max-width:600px) and (prefers-reduced-motion:no-preference){
+ #reveal .outcomeFx{animation-delay:1.6s}
+ #reveal .impactRing{animation-delay:1.25s}
+ #reveal .fracture{animation-delay:1.25s}
+}
