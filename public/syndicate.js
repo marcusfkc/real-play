@@ -50,7 +50,43 @@ function gameCue(name){
 }
 async function unlock(){try{audioCtx??=new(window.AudioContext||window.webkitAudioContext)();await audioCtx.resume();}catch{}}
 function announce(t){if(sound&&'speechSynthesis'in window){try{const u=new SpeechSynthesisUtterance(t);u.lang='zh-HK';u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u);}catch{}}}
-$('sound').onclick=async()=>{await unlock();sound=!sound;if(!sound)stopGameCues();$('sound').textContent='音效：'+(sound?'開':'關');tone(440);};$('music').onclick=async()=>{await unlock();music=!music;$('music').textContent='音樂：'+(music?'開':'關');clearInterval(musicTick);if(music){let i=0;musicTick=setInterval(()=>tone([110,130.81,164.81,146.83][i++%4],1.5,true),1800);}};
+$('sound').onclick=async()=>{await unlock();sound=!sound;if(!sound)stopGameCues();$('sound').textContent='音效：'+(sound?'開':'關');tone(440);};// P5.3: original adaptive score, independent of cues and voice.
+const musicScenes=Object.freeze({
+ lobby:{beat:1.2,notes:[110,130.81,164.81,130.81],harmony:1.5},
+ talk:{beat:.95,notes:[98,116.54,146.83,116.54],harmony:1.5},
+ choose:{beat:.65,notes:[82.41,82.41,98,73.42],harmony:1.4142},
+ urgent:{beat:.32,notes:[73.42,82.41,73.42,65.41],harmony:1.4142},
+ result:{beat:1.1,notes:[110,164.81,130.81,98],harmony:1.5},
+ finished:{beat:1.25,notes:[130.81,164.81,196,261.63],harmony:1.5}
+});
+const musicNodes=new Set();let musicScene='',musicStep=0,musicNext=0;
+function currentMusicScene(v=s){
+ if(v?.phase==='choose'&&v.deadline&&v.deadline-Date.now()-offset<=10000&&v.deadline-Date.now()-offset>0)return 'urgent';
+ return Object.hasOwn(musicScenes,v?.phase)?v.phase:'lobby';
+}
+function stopMusicNodes(){for(const o of musicNodes){try{o.stop();}catch{}}}
+function musicPulse(){
+ if(!music||!audioCtx||audioCtx.state!=='running'||document.hidden)return;
+ const scene=currentMusicScene(),now=audioCtx.currentTime;
+ if(scene!==musicScene){stopMusicNodes();musicScene=scene;musicStep=0;musicNext=now;}
+ const cfg=musicScenes[scene];
+ if(musicNext<now-.1)musicNext=now;
+ if(musicNext>now+.12||musicNodes.size>6)return;
+ const at=Math.max(now,musicNext),freq=cfg.notes[musicStep++%cfg.notes.length],len=cfg.beat*.92;
+ musicNext=at+cfg.beat;
+ for(const [hz,type,level] of [[freq,'triangle',.018],[freq*cfg.harmony,'sine',.009]]){
+  let o,g;
+  try{o=audioCtx.createOscillator();g=audioCtx.createGain();o.type=type;o.frequency.value=hz;
+   g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(level,at+.05);g.gain.exponentialRampToValueAtTime(.001,at+len);
+   o.connect(g);g.connect(audioCtx.destination);musicNodes.add(o);
+   o.onended=()=>{musicNodes.delete(o);o.disconnect();g.disconnect();};o.start(at);o.stop(at+len);
+  }catch{if(o){musicNodes.delete(o);try{o.stop();}catch{}try{o.disconnect();}catch{}}if(g)try{g.disconnect();}catch{}}
+ }
+}
+function stopMusic(){clearInterval(musicTick);musicTick=null;stopMusicNodes();musicScene='';musicNext=0;}
+$('music').onclick=async()=>{await unlock();music=!music;$('music').textContent='音樂：'+(music?'開':'關');stopMusic();if(music){musicPulse();musicTick=setInterval(musicPulse,80);}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopMusicNodes();musicScene='';musicNext=0;}else if(music)musicPulse();});
+window.addEventListener('pagehide',stopMusic);
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else $('error').textContent='此瀏覽器不支援全螢幕，可使用加入主畫面。';}catch{$('error').textContent='全螢幕不可用';}};
 let activeTab='action';let lastUiPhase='';const tabPanels={action:['strategy','profile'],talk:['negotiation'],chat:['chatPanel'],record:['rulesPanel','historyPanel']};$('voiceSlot').append($('voiceControls'));function syncTabs(v){if(v.phase!==lastUiPhase){lastUiPhase=v.phase;activeTab=v.phase==='talk'?'talk':v.phase==='lobby'?'chat':'action';if(v.phase==='talk'&&v.round===1) $('missionBox').open=true;}const enabled={action:['talk','choose','result','finished'].includes(v.phase),talk:v.phase==='talk',chat:v.phase!=='choose',record:true};if(!enabled[activeTab])activeTab=enabled.action?'action':'chat';$('gameTabs').hidden=false;for(const b of $('gameTabs').querySelectorAll('button')){b.disabled=!enabled[b.dataset.tab];b.classList.toggle('active',b.dataset.tab===activeTab);b.setAttribute('aria-pressed',String(b.dataset.tab===activeTab));}for(const [tab,ids] of Object.entries(tabPanels))for(const id of ids)$(id).classList.toggle('tab-off',tab!==activeTab);const me=v.players.find(p=>p.id===v.me);if(me)$('myStats').innerHTML='<div><small>你的資產</small><b>'+fmt(me.score)+'</b></div><div><small>信譽</small><b>'+me.trust+'</b></div><div><small>權力</small><b>'+me.power+'</b></div>';$('roster').hidden=v.phase==='lobby'?false:false;}$('gameTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;if(s)syncTabs(s);});
 function render(v){const previous=s;if(previous&&v!==previous&&v.code===previous.code&&((v.stateSeq!==undefined&&previous.stateSeq!==undefined)?v.stateSeq<previous.stateSeq:v.serverTime<previous.serverTime))return;const requestStart=stateTiming.get(v);if(requestStart!==undefined){voiceDeadlineAt=v.phase==='talk'?requestStart+Math.max(0,v.deadline-v.serverTime):0;voiceLeaseUntil=requestStart+12000;}s=v;if(v!==previous)offset=v.serverTime-Date.now();$('entry').hidden=true;$('game').hidden=false;$('room').textContent=v.code+' · '+v.players.length+'/'+v.size;$('phase').textContent={lobby:'等候開局',talk:'談判時間',choose:'秘密選擇',result:'結算揭曉',finished:'遊戲結束'}[v.phase];$('round').textContent=v.phase==='lobby'?'等待玩家':v.phase==='finished'?'真相揭曉':`第 ${v.round} / ${v.rounds} 回合`;$('event').textContent=events[v.event]||'';$('game').classList.toggle('final',v.round===v.rounds);const key=v.gameNo+':'+v.round+':'+v.phase;if(key!==phaseKey){if(v.phase==='talk'&&v.council)$('councilBox').open=true;phaseKey=key;lastTimer=-1;$('finale').value='classic';selected='';$('skill').checked=false;if(v.phase==='choose'||v.phase==='talk')gameCue(v.phase);if(v.phase==='talk')announce('第'+v.round+'輪圓桌會議');if(v.phase!=='talk'||previous?.phase==='talk'&&(previous.round!==v.round||previous.gameNo!==v.gameNo))stopVoice('phase-change');if(v.phase==='result'||v.phase==='finished')reveal(v);}
