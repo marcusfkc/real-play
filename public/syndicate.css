@@ -175,3 +175,9 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
  #reveal .outcomeBanner{animation-name:outcomeFade}
 }
 @keyframes outcomeFade{from{opacity:0}to{opacity:1}}
+
+/* Limit concurrent mobile flip transforms: retain face swaps and stagger, shorten the active squeeze. */
+@media(max-width:600px) and (prefers-reduced-motion:no-preference){
+ #reveal .flip{animation-timing-function:linear}
+}
+@keyframes flatCardFlip{0%,35%{transform:scaleX(1)}50%{transform:scaleX(.04)}65%,100%{transform:scaleX(1)}}
