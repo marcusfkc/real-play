@@ -20,7 +20,34 @@ function tone(freq=330,len=.12,force=false){if(!force&&!sound)return;try{audioCt
 const gameCues=Object.freeze({talk:[[196,0,.18],[293.66,.13,.24]],choose:[[220,0,.16],[164.81,.12,.22]],select:[[440,0,.07],[660,.045,.09]],cooperate:[[261.63,0,.24],[329.63,.10,.24],[392,.20,.35]],mixed:[[196,0,.18],[233.08,.13,.25]],betray:[[110,0,.28],[82.41,.12,.38]],victory:[[261.63,0,.25],[329.63,.12,.25],[392,.24,.25],[523.25,.36,.5]],countdown:[[520,0,.09]],urgent:[[180,0,.14]]});
 const gameCueNodes=new Set();
 function stopGameCues(){for(const o of gameCueNodes){try{o.stop();}catch{}}}
-function gameCue(name){if(!sound||!audioCtx||audioCtx.state!=='running'||!gameCues[name])return;try{const now=audioCtx.currentTime;for(const [freq,delay,len] of gameCues[name]){const o=audioCtx.createOscillator(),g=audioCtx.createGain(),at=now+delay;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(.035,at+.015);g.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(g);g.connect(audioCtx.destination);gameCueNodes.add(o);o.onended=()=>{gameCueNodes.delete(o);o.disconnect();g.disconnect();};o.start(at);o.stop(at+len);}}catch{}}
+// P5.2: original harmonic, impact and shimmer layers, bounded polyphony.
+const gameCueLayers=Object.freeze({
+ talk:[[98,0,.30,'triangle',.018,82]],choose:[[73.42,0,.32,'triangle',.025,55]],
+ select:[[1200,0,.055,'triangle',.012,600]],
+ cooperate:[[130.81,0,.48,'triangle',.026,130.81],[783.99,.20,.40,'sine',.012,1046.5]],
+ mixed:[[98,0,.34,'triangle',.026,65.41],[311.13,.12,.32,'sine',.012,233.08]],
+ betray:[[65.41,0,.46,'triangle',.045,36.71],[220,.025,.18,'sawtooth',.009,55]],
+ victory:[[65.41,0,.68,'triangle',.035,65.41],[196,.12,.65,'triangle',.018,196],[1046.5,.36,.52,'sine',.012,1567.98]],
+ countdown:[[1040,0,.045,'sine',.009,780]],urgent:[[90,0,.18,'triangle',.024,55]]
+});
+const GAME_CUE_LIMIT=24;
+function gameCue(name){
+ if(!sound||!audioCtx||audioCtx.state!=='running'||!Object.hasOwn(gameCues,name))return;
+ const notes=[...gameCues[name].map(([f,d,l])=>[f,d,l,'sine',.035,f]),...gameCueLayers[name]];
+ if(gameCueNodes.size+notes.length>GAME_CUE_LIMIT)return;
+ const now=audioCtx.currentTime;
+ for(const [freq,delay,len,type,level,endFreq] of notes){
+  let o,g;
+  try{
+   o=audioCtx.createOscillator();g=audioCtx.createGain();const at=now+delay;
+   o.type=type;o.frequency.setValueAtTime(freq,at);o.frequency.exponentialRampToValueAtTime(endFreq,at+len);
+   g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(level,at+.012);g.gain.exponentialRampToValueAtTime(.001,at+len);
+   o.connect(g);g.connect(audioCtx.destination);gameCueNodes.add(o);
+   o.onended=()=>{gameCueNodes.delete(o);o.disconnect();g.disconnect();};
+   o.start(at);o.stop(at+len);
+  }catch{if(o){gameCueNodes.delete(o);try{o.stop();}catch{}try{o.disconnect();}catch{}}if(g)try{g.disconnect();}catch{}}
+ }
+}
 async function unlock(){try{audioCtx??=new(window.AudioContext||window.webkitAudioContext)();await audioCtx.resume();}catch{}}
 function announce(t){if(sound&&'speechSynthesis'in window){try{const u=new SpeechSynthesisUtterance(t);u.lang='zh-HK';u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u);}catch{}}}
 $('sound').onclick=async()=>{await unlock();sound=!sound;if(!sound)stopGameCues();$('sound').textContent='音效：'+(sound?'開':'關');tone(440);};$('music').onclick=async()=>{await unlock();music=!music;$('music').textContent='音樂：'+(music?'開':'關');clearInterval(musicTick);if(music){let i=0;musicTick=setInterval(()=>tone([110,130.81,164.81,146.83][i++%4],1.5,true),1800);}};
