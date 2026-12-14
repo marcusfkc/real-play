@@ -164,6 +164,27 @@ jobs:
                 await p.locator('#sound').click();
                 await p.waitForFunction(()=>!sound&&gameCueNodes.size===0);
                 console.log('PASS P5.2 layered cues, 300 burst requests, polyphony and cleanup',engine.name(),width);
+                await p.locator('#music').click();
+                await p.waitForFunction(()=>music&&musicNodes.size>0);
+                const scenes=await p.evaluate(async()=>{
+                  const previous=s,oldOffset=offset,results=[];
+                  try{
+                    offset=0;
+                    for(const name of Object.keys(musicScenes)){
+                      s={...previous,phase:name==='urgent'?'choose':name,deadline:Date.now()+(name==='urgent'?5000:60000)};
+                      musicPulse();
+                      await new Promise(r=>setTimeout(r,160));
+                      results.push({name,actual:musicScene,count:musicNodes.size,cues:gameCueNodes.size});
+                    }
+                    return results;
+                  }finally{s=previous;offset=oldOffset;}
+                });
+                assert.equal(scenes.length,6);
+                assert(scenes.every(r=>r.name===r.actual&&r.count>0&&r.count<=8&&r.cues===0));
+                await p.locator('#music').click();
+                await p.waitForFunction(()=>!music&&musicTick===null&&musicNodes.size===0);
+                assert.equal(await p.evaluate(()=>{musicPulse();return musicNodes.size}),0);
+                console.log('PASS P5.3 six adaptive music scenes, independent mute and cleanup',engine.name(),width);
                 assert.deepEqual(errors,[]);
                 console.log('PASS mobile lobby and game layout',width);
                 await p.close();
