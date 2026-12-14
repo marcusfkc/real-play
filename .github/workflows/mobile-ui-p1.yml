@@ -140,12 +140,30 @@ jobs:
                   return results;
                 });
                 assert.equal(cueResults.length,9);
-                assert.deepEqual(cueResults.map(r=>r.count),[2,2,2,3,2,2,4,1,1]);
+                assert.deepEqual(cueResults.map(r=>r.count),[3,3,3,5,4,4,7,2,2]);
                 assert(cueResults.every(r=>r.remaining===0),'Cue nodes must be released');
                 await p.locator('#sound').click();
                 await p.waitForFunction(()=>!sound&&gameCueNodes.size===0);
                 assert.equal(await p.evaluate(()=>{gameCue('victory');return gameCueNodes.size}),0);
                 console.log('PASS P5.1 nine cues, mute and node cleanup',engine.name(),width);
+                await p.locator('#sound').click();
+                await p.waitForFunction(()=>sound&&audioCtx?.state==='running');
+                const layered=await p.evaluate(()=>{
+                  const types=new Set();let peak=0;
+                  for(let i=0;i<100;i++){
+                    gameCue('victory');gameCue('betray');gameCue('select');
+                    peak=Math.max(peak,gameCueNodes.size);
+                    for(const o of gameCueNodes)types.add(o.type);
+                  }
+                  return {peak,types:[...types].sort(),limit:GAME_CUE_LIMIT};
+                });
+                assert(layered.peak>0&&layered.peak<=24);
+                assert.equal(layered.limit,24);
+                assert.deepEqual(layered.types,['sawtooth','sine','triangle']);
+                await p.waitForFunction(()=>gameCueNodes.size===0);
+                await p.locator('#sound').click();
+                await p.waitForFunction(()=>!sound&&gameCueNodes.size===0);
+                console.log('PASS P5.2 layered cues, 300 burst requests, polyphony and cleanup',engine.name(),width);
                 assert.deepEqual(errors,[]);
                 console.log('PASS mobile lobby and game layout',width);
                 await p.close();
