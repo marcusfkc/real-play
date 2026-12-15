@@ -28,7 +28,7 @@ function audioBus(kind){
 function setAudioLevel(kind,value){
  const level=clampAudioLevel(value),isMusic=kind==='music';
  if(isMusic)musicLevel=level;else effectsLevel=level;
- const bus=isMusic?musicBus:effectsBus;if(bus){const now=bus.context.currentTime;bus.gain.cancelScheduledValues(now);if(bus.context.state==='running')bus.gain.setTargetAtTime(level,now,.015);else bus.gain.setValueAtTime(level,now);}
+ const bus=isMusic?musicBus:effectsBus;if(bus){const now=bus.context.currentTime;bus.gain.cancelScheduledValues(now);if(bus.context.state==='running'&&(isMusic?musicNodes.size>0:gameCueNodes.size>0))bus.gain.setTargetAtTime(level,now,.015);else bus.gain.value=level;}
  try{localStorage.setItem(isMusic?'rp-music-level':'rp-effects-level',String(level));}catch{}
 }
 function installAudioLevels(){
