@@ -227,6 +227,8 @@ jobs:
                 console.log('P5.4 live CSS timing',engine.name(),width,JSON.stringify(livePlan));
                 await p.locator('#sound').click();
                 console.log('PASS P5.4 animation timing plan and stale cue cancellation',engine.name(),width);
+                await p.locator('#sound').click();
+                await p.waitForFunction(()=>audioCtx?.state==='running');
                 const mixer=await p.evaluate(async()=>{
                   const fx=document.getElementById('effectsLevel'),bg=document.getElementById('musicLevel');
                   const change=(el,v)=>{el.value=String(v);el.dispatchEvent(new Event('input',{bubbles:true}));};
@@ -239,8 +241,9 @@ jobs:
                 });
                 assert.equal(mixer.distinct,true);
                 assert.ok(mixer.fx<.01);
-                assert.ok(Math.abs(mixer.bg-.35)<.01);
+                assert.ok(Math.abs(mixer.bg-.35)<.01,JSON.stringify(mixer));
                 assert.deepEqual(mixer.saved,[0,.35]);
+                await p.locator('#sound').click();
                 console.log('PASS P5.5 independent volume buses and persistent preferences',engine.name(),width);
                 assert.deepEqual(errors,[]);
                 console.log('PASS mobile lobby and game layout',width);
