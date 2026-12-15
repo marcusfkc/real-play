@@ -181,3 +181,10 @@ header a{color:var(--hg-gold);letter-spacing:.18em}
  #reveal .flip{animation-timing-function:linear}
 }
 @keyframes flatCardFlip{0%,35%{transform:scaleX(1)}50%{transform:scaleX(.04)}65%,100%{transform:scaleX(1)}}
+
+/* Separate mobile ceremony paint peaks while retaining the full visual sequence. */
+@media(max-width:600px) and (prefers-reduced-motion:no-preference){
+ #reveal .victoryRanks{animation-delay:2.4s}
+ #reveal .victorySparks{animation-delay:1.6s}
+ #reveal .victoryWinners{animation-delay:2s}
+}
