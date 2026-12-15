@@ -129,11 +129,11 @@ function settlementAudioPlan(root,v,outcome){
  const timing=(selector,fraction=0)=>{
   if(reduced)return 0;
   const el=root.querySelector(selector);if(!el)return 0;
-  const a=el.getAnimations().find(a=>a.effect?.target===el);
+  const animations=el.getAnimations().filter(a=>a.effect?.target===el);const a=animations.find(a=>['flatCardFlip','cinematicFlip','impactRing','victoryEnter'].includes(a.animationName))||animations[0];
   if(!a)return 0;
   const t=a.effect.getTiming();return Math.max(0,(Number(t.delay)||0)+(Number(t.duration)||0)*fraction-(Number(a.currentTime)||0));
  };
- const plan=[{cue:'select',ms:timing('.flip',.5)},{cue:outcome==='all-cooperate'?'cooperate':outcome==='all-betray'?'betray':'mixed',ms:timing('.impactRing')},{cue:'countdown',ms:timing('.revealDelta')}];
+ const plan=[{cue:'select',ms:timing('.flip',.5)},{cue:outcome==='all-cooperate'?'cooperate':outcome==='all-betray'?'betray':'mixed',ms:timing('.impactRing')},{cue:'countdown',ms:timing('.flip',1)}];
  if(v.phase==='finished')plan.push({cue:'victory',ms:timing('.victoryWinners')});
  return reduced?plan.filter(x=>x.cue==='victory'||(v.phase!=='finished'&&['cooperate','betray','mixed'].includes(x.cue))):plan;
 }
