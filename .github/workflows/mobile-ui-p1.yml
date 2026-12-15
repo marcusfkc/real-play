@@ -245,6 +245,21 @@ jobs:
                 assert.deepEqual(mixer.saved,[0,.35]);
                 await p.locator('#sound').click();
                 console.log('PASS P5.5 independent volume buses and persistent preferences',engine.name(),width);
+                // P5.6: lifecycle and persisted preferences across both engines.
+                await p.locator('#music').click();
+                await p.waitForFunction(()=>music&&musicTick!==null);
+                await p.evaluate(()=>{setAudioLevel('effects',.25);setAudioLevel('music',.65);window.dispatchEvent(new Event('pagehide'));});
+                await p.waitForFunction(()=>musicTick===null&&musicNodes.size===0);
+                await p.evaluate(()=>{window.dispatchEvent(new Event('pageshow'));window.dispatchEvent(new Event('pageshow'));});
+                await p.waitForFunction(()=>musicTick!==null&&musicNodes.size>0);
+                await p.locator('#music').click();
+                await p.waitForFunction(()=>!music&&musicTick===null&&musicNodes.size===0);
+                await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+                assert.equal(await p.evaluate(()=>musicTick),null);
+                await p.reload();
+                await p.waitForFunction(()=>document.getElementById('effectsLevel')&&document.getElementById('musicLevel'));
+                assert.deepEqual(await p.evaluate(()=>[effectsLevel,musicLevel,document.getElementById('effectsLevel').value,document.getElementById('musicLevel').value]),[.25,.65,'25','65']);
+                console.log('PASS P5.6 page lifecycle, mute restoration and reload preferences',engine.name(),width);
                 assert.deepEqual(errors,[]);
                 console.log('PASS mobile lobby and game layout',width);
                 await p.close();
