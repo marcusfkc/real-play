@@ -115,3 +115,13 @@ for(const truth of [true,false]){
  botNegotiate(r,p,()=>0);assert.equal(r.claims[q.id].status,truth?'true':'false');assert.equal(p.score,truth?980000:1020000);assert.equal(p.score+q.score,2000000);const score=p.score;botNegotiate(r,p,()=>0);assert.equal(p.score,score);cleanup(r);
 }
 console.log('PASS P3 AI personality, memory, hidden choice noninterference, negotiation deduplication and challenge settlement');
+
+// State-only signal hints reduce repeated SDP/ICE without deleting or exposing server signals.
+{const {ps,ss,r}=setup(3);a('start',ss[0]);for(const z of ss)a('voice',{...z,channel:'public'});const expected={gameNo:1,round:1,phase:'talk'},large='s'.repeat(3000);for(const i of [1,2])a('signalBatch',{...ss[0],expected,items:[{to:ps[i].state.me,kind:'public',payload:{candidate:{candidate:large}}},{to:ps[i].state.me,kind:'public',payload:{candidate:{candidate:'new'}}}]});
+const original=a('state',ss[1]).state,other=a('state',ss[2]).state;assert.equal(original.signals.length,2);assert.equal(other.signals.length,2);
+const knownSignals={gameNo:1,round:1,ids:[original.signals[0].id,other.signals[0].id]};
+const reduced=a('state',{...ss[1],knownSignals}).state;assert.deepEqual(reduced.signals,[original.signals[1]]);assert(JSON.stringify(original).length-JSON.stringify(reduced).length>3000);
+assert.deepEqual(a('state',ss[2]).state.signals,other.signals);assert.deepEqual(a('state',ss[1]).state.signals,original.signals);assert.equal(r.signals.length,4);
+for(const invalid of [{...knownSignals,round:2},{...knownSignals,gameNo:2},{...knownSignals,ids:Array(81).fill(original.signals[0].id)},{...knownSignals,ids:[original.signals[0].id,42]}])assert.deepEqual(a('state',{...ss[1],knownSignals:invalid}).state.signals,original.signals);
+assert.throws(()=>a('state',{...ss[1],token:'invalid',knownSignals}));
+cleanup(r);console.log('PASS P6: scoped state signal hints omit repeated payloads, preserve unseen signals and recipient privacy, and retain reload fallback');}

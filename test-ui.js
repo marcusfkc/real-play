@@ -28,3 +28,11 @@ assert.deepEqual(calls,[[1,0,.12],[0,11,.12],[.35,13,.12],[1,14,.12]]);
 assert.equal(gainTarget({gain:audio.gain},1,15),true,'new peer must initialize its gain');
 assert(js.includes('voiceLeaseUntil=requestStart+12000;'),'voice lease duration unchanged');
 console.log('PASS P6: redundant voice gain events skipped, mute and reauthorization transitions retained');
+
+// The client only supplies a bounded, round-scoped hint; stopping voice clears seen IDs.
+const hintCode=js.match(/function signalStateHint\(v,processed\)\{[^\n]+\}/)[0];vm.runInContext(hintCode,context);
+const hint=vm.runInContext('signalStateHint',context),processed=new Set(Array.from({length:100},(_,i)=>'id'+i));
+assert.equal(hint({phase:'choose',gameNo:1,round:1},processed),null);
+assert.equal(hint({phase:'talk',gameNo:1,round:1},new Set()),null);
+const h=hint({phase:'talk',gameNo:2,round:3},processed);assert.equal(h.gameNo,2);assert.equal(h.round,3);assert.equal(h.ids.length,80);assert.equal(h.ids[0],'id20');assert.equal(h.ids[79],'id99');
+assert(js.includes('seen.clear()'));console.log('PASS P6: state signal hints bounded to 80 known IDs and scoped to talk');
