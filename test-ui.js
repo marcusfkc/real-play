@@ -11,3 +11,20 @@ assert.equal(writes,1);assert.equal(stableSet(element,'<img src="/portraits/role
 assert.equal(stableSet(element,''),true);assert.equal(writes,3);
 for(const id of ['seats','players','mission'])assert(js.includes("setStableMarkup($('"+id+"'),"),'stable render integration: '+id);
 console.log('PASS P6: 100 unchanged state markup updates preserve nodes; changed state still renders');
+
+// P6: an unchanged authorized audio gain must not enqueue another automation event.
+// Revocation, volume changes and reauthorization still schedule the original transition.
+const gainCode=js.match(/function setVoiceGainTarget\(node,vol,at\)\{[^\n]+\}/)[0];
+vm.runInContext(gainCode,context);
+const gainTarget=vm.runInContext('setVoiceGainTarget',context),calls=[];
+const audio={gain:{gain:{setTargetAtTime:(...args)=>calls.push(args)}}};
+assert.equal(gainTarget(audio,1,0),true);
+for(let i=1;i<=100;i++)assert.equal(gainTarget(audio,1,i/10),false);
+assert.equal(gainTarget(audio,0,11),true);
+assert.equal(gainTarget(audio,0,12),false);
+assert.equal(gainTarget(audio,.35,13),true);
+assert.equal(gainTarget(audio,1,14),true);
+assert.deepEqual(calls,[[1,0,.12],[0,11,.12],[.35,13,.12],[1,14,.12]]);
+assert.equal(gainTarget({gain:audio.gain},1,15),true,'new peer must initialize its gain');
+assert(js.includes('voiceLeaseUntil=requestStart+12000;'),'voice lease duration unchanged');
+console.log('PASS P6: redundant voice gain events skipped, mute and reauthorization transitions retained');
